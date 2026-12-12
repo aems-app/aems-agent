@@ -137,6 +137,56 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+ATTEMPT_RECORD_NAME = "submission.attempt"
+
+
+def _manifest_attempt(sub: dict[str, Any]) -> int | None:
+    """The Canvas attempt the manifest hands over, or None when absent or malformed."""
+    attempt = sub.get("attempt")
+    if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1:
+        return None
+    return attempt
+
+
+def _recorded_attempt(target_dir: Path) -> int | None:
+    """The attempt recorded beside an earlier download, or None when unknown."""
+    try:
+        text = (target_dir / ATTEMPT_RECORD_NAME).read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return int(text) if text.isdigit() else None
+
+
+def _existing_file_is_current_attempt(target_dir: Path, sub: dict[str, Any]) -> bool:
+    """Whether the PDF on disk can stand for the attempt the manifest names.
+
+    A resubmission may have exactly the size of the earlier attempt, so the size
+    check alone cannot tell them apart. Without an attempt in the manifest (an
+    older server) the old size rule decides. A first attempt with no record is a
+    download made before records existed and is still the right file.
+    """
+    wanted = _manifest_attempt(sub)
+    if wanted is None:
+        return True
+    recorded = _recorded_attempt(target_dir)
+    if recorded is None:
+        return wanted == 1
+    return recorded == wanted
+
+
+def _write_attempt_record(target_dir: Path, sub: dict[str, Any]) -> None:
+    """Record which attempt the PDF just written belongs to (best effort)."""
+    attempt = _manifest_attempt(sub)
+    record = target_dir / ATTEMPT_RECORD_NAME
+    try:
+        if attempt is None:
+            record.unlink(missing_ok=True)
+        else:
+            record.write_text(str(attempt), encoding="ascii")
+    except OSError:
+        logger.warning("Could not record the attempt for %s", target_dir)
+
+
 def _build_download_url(canvas_base: str, download_url: Any) -> str:
     """Join a manifest ``download_url`` onto the validated Canvas base URL.
 
@@ -360,8 +410,9 @@ async def download_submissions(
 
         target_file = target_dir / "submission.pdf"
 
-        # Idempotency: skip if file exists and size matches (or no expected_size)
-        if target_file.exists():
+        # Idempotency: skip if file exists, belongs to the attempt the manifest
+        # names, and its size matches (or no expected_size)
+        if target_file.exists() and _existing_file_is_current_attempt(target_dir, sub):
             expected_size = sub.get("expected_size")
             if expected_size is not None and target_file.stat().st_size != expected_size:
                 pass  # Size mismatch — fall through to re-download
@@ -446,6 +497,7 @@ async def download_submissions(
                 with suppress(OSError):
                     os.unlink(tmp_path)
                 raise
+            _write_attempt_record(target_dir, sub)
 
             # Remove stale annotated PDF after source replacement
             annotated_path = target_dir / "submission_annotated.pdf"
