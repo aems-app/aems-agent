@@ -178,3 +178,90 @@ async def test_a_record_that_cannot_be_written_does_not_fail_the_download(
     assert results[0].status == "downloaded"
     assert (tmp_path / "100" / "1001" / "submission.pdf").read_bytes() == NEW
     assert not (tmp_path / "100" / "1001" / "submission.attempt").exists()
+
+
+@pytest.mark.asyncio
+async def test_identical_bytes_at_a_newer_attempt_keep_the_annotated_pdf(tmp_path: Path) -> None:
+    """A pre-record download of attempt 2 is fetched once more but is the same file.
+
+    The teacher's annotated PDF must survive, and the record is written so the
+    next job skips without a download.
+    """
+    pdf_dir = _existing(tmp_path, content=NEW)
+    (pdf_dir / "submission_annotated.pdf").write_bytes(b"%PDF-teacher edits")
+
+    results = await _run(_manifest(attempt=2), tmp_path, _stream_client(NEW))
+
+    assert results[0].status == "skipped"
+    assert results[0].sha256 == hashlib.sha256(NEW).hexdigest()
+    assert (pdf_dir / "submission_annotated.pdf").read_bytes() == b"%PDF-teacher edits"
+    assert (pdf_dir / "submission.attempt").read_text(encoding="ascii") == "2"
+
+
+@pytest.mark.asyncio
+async def test_a_record_newer_than_the_manifest_is_never_downgraded(tmp_path: Path) -> None:
+    """A manifest built before the newest resubmission must not put old pages back."""
+    pdf_dir = _existing(tmp_path, content=NEW, sidecar="3")
+    client = _stream_client(OLD)
+
+    results = await _run(_manifest(attempt=2), tmp_path, client)
+
+    assert results[0].status == "skipped"
+    assert (pdf_dir / "submission.pdf").read_bytes() == NEW
+    client.stream.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_unreadable_record_with_a_first_attempt_keeps_the_size_skip(tmp_path: Path) -> None:
+    _existing(tmp_path, sidecar="garbage")
+    client = _stream_client(b"%PDF-should not be fetched")
+
+    results = await _run(_manifest(attempt=1), tmp_path, client)
+
+    assert results[0].status == "skipped"
+    client.stream.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_download_keeps_the_old_pdf_and_its_record(tmp_path: Path) -> None:
+    pdf_dir = _existing(tmp_path, sidecar="1")
+
+    results = await _run(_manifest(attempt=2), tmp_path, _stream_client(b"<html>no</html>"))
+
+    assert results[0].status == "failed"
+    assert (pdf_dir / "submission.pdf").read_bytes() == OLD
+    assert (pdf_dir / "submission.attempt").read_text(encoding="ascii") == "1"
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_attempt_is_logged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _existing(tmp_path)
+
+    with caplog.at_level("WARNING", logger="aems_agent.canvas_download"):
+        await _run(_manifest(attempt="2"), tmp_path, _stream_client(NEW))  # type: ignore[arg-type]
+
+    assert any("attempt" in r.getMessage() for r in caplog.records)
+
+
+def test_an_uploaded_pdf_drops_the_canvas_attempt_record(
+    agent_client, auth_headers: dict, sample_pdf: bytes, tmp_storage_path: Path
+) -> None:
+    """A PDF stored through the agent did not come from Canvas: no attempt is known."""
+    sub_dir = tmp_storage_path / "123" / "456"
+    sub_dir.mkdir(parents=True)
+    (sub_dir / "submission.attempt").write_text("2", encoding="ascii")
+
+    resp = agent_client.put(
+        "/files/123/456",
+        content=sample_pdf,
+        headers={
+            **auth_headers,
+            "X-SHA256": hashlib.sha256(sample_pdf).hexdigest(),
+            "Content-Type": "application/pdf",
+        },
+    )
+
+    assert resp.status_code == 200
+    assert not (sub_dir / "submission.attempt").exists()
