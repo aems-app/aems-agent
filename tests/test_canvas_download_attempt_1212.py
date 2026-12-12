@@ -204,7 +204,7 @@ async def test_a_record_newer_than_the_manifest_is_never_downgraded(tmp_path: Pa
     pdf_dir = _existing(tmp_path, content=NEW, sidecar="3")
     client = _stream_client(OLD)
 
-    results = await _run(_manifest(attempt=2), tmp_path, client)
+    results = await _run(_manifest(attempt=2, expected_size=999), tmp_path, client)
 
     assert results[0].status == "skipped"
     assert (pdf_dir / "submission.pdf").read_bytes() == NEW
@@ -265,3 +265,42 @@ def test_an_uploaded_pdf_drops_the_canvas_attempt_record(
 
     assert resp.status_code == 200
     assert not (sub_dir / "submission.attempt").exists()
+
+
+@pytest.mark.asyncio
+async def test_a_kept_newer_attempt_is_reported_to_progress(tmp_path: Path) -> None:
+    from aems_agent.canvas_download import download_submissions
+
+    _existing(tmp_path, content=NEW, sidecar="3")
+    seen: list = []
+
+    await download_submissions(
+        manifest=_manifest(attempt=2),
+        storage_path=tmp_path,
+        http_client=_stream_client(OLD),
+        progress_callback=seen.append,
+    )
+
+    assert [r.status for r in seen] == ["skipped"]
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_existing_pdf_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If the old PDF cannot be hashed, the new attempt is written, not skipped."""
+    import aems_agent.canvas_download as cd
+
+    pdf_dir = _existing(tmp_path, sidecar="1")
+    real_sha = cd._file_sha256
+
+    def locked(path: Path) -> str:
+        if path.name == "submission.pdf" and path.read_bytes() == OLD:
+            raise PermissionError("locked")
+        return real_sha(path)
+
+    monkeypatch.setattr(cd, "_file_sha256", locked)
+    results = await _run(_manifest(attempt=2), tmp_path, _stream_client(NEW))
+
+    assert results[0].status == "downloaded"
+    assert (pdf_dir / "submission.pdf").read_bytes() == NEW
