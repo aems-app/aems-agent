@@ -157,21 +157,45 @@ def _recorded_attempt(target_dir: Path) -> int | None:
     return int(text) if text.isdigit() else None
 
 
-def _existing_file_is_current_attempt(target_dir: Path, sub: dict[str, Any]) -> bool:
-    """Whether the PDF on disk can stand for the attempt the manifest names.
+ATTEMPT_ON_DISK_NEWER = "newer"
+ATTEMPT_ON_DISK_SAME = "same"
+ATTEMPT_ON_DISK_OLDER = "older"
+
+
+def _attempt_on_disk(target_dir: Path, sub: dict[str, Any]) -> str:
+    """Compare the PDF on disk with the attempt the manifest names.
 
     A resubmission may have exactly the size of the earlier attempt, so the size
-    check alone cannot tell them apart. Without an attempt in the manifest (an
-    older server) the old size rule decides. A first attempt with no record is a
-    download made before records existed and is still the right file.
+    check alone cannot tell them apart. Without a valid attempt in the manifest
+    (an older server) the old size rule decides ("same"). A first attempt with no
+    record is a download made before records existed and is still the right file.
+    A record newer than the manifest means the manifest was built before the
+    latest resubmission; the newer pages are kept ("newer").
     """
     wanted = _manifest_attempt(sub)
     if wanted is None:
-        return True
+        if sub.get("attempt") is not None:
+            logger.warning(
+                "Manifest attempt %r for submission %s is not a positive integer; "
+                "falling back to the size check",
+                sub.get("attempt"),
+                sub.get("submission_id"),
+            )
+        return ATTEMPT_ON_DISK_SAME
     recorded = _recorded_attempt(target_dir)
     if recorded is None:
-        return wanted == 1
-    return recorded == wanted
+        return ATTEMPT_ON_DISK_SAME if wanted == 1 else ATTEMPT_ON_DISK_OLDER
+    if recorded > wanted:
+        return ATTEMPT_ON_DISK_NEWER
+    return ATTEMPT_ON_DISK_SAME if recorded == wanted else ATTEMPT_ON_DISK_OLDER
+
+
+def _same_bytes_on_disk(target_file: Path, sha256: str) -> bool:
+    """Whether the PDF already on disk has exactly these bytes."""
+    try:
+        return target_file.exists() and _file_sha256(target_file) == sha256
+    except OSError:
+        return False
 
 
 def _write_attempt_record(target_dir: Path, sub: dict[str, Any]) -> None:
@@ -411,8 +435,16 @@ async def download_submissions(
         target_file = target_dir / "submission.pdf"
 
         # Idempotency: skip if file exists, belongs to the attempt the manifest
-        # names, and its size matches (or no expected_size)
-        if target_file.exists() and _existing_file_is_current_attempt(target_dir, sub):
+        # names, and its size matches (or no expected_size). A newer attempt on
+        # disk than the manifest names is never replaced by older pages.
+        on_disk = _attempt_on_disk(target_dir, sub) if target_file.exists() else None
+        if on_disk == ATTEMPT_ON_DISK_NEWER:
+            result = SubmissionResult(sid, "skipped", sha256=_file_sha256(target_file))
+            results.append(result)
+            if progress_callback is not None:
+                progress_callback(result)
+            continue
+        if on_disk == ATTEMPT_ON_DISK_SAME:
             expected_size = sub.get("expected_size")
             if expected_size is not None and target_file.stat().st_size != expected_size:
                 pass  # Size mismatch — fall through to re-download
@@ -482,6 +514,17 @@ async def download_submissions(
                     progress_callback(result)
                 continue
 
+            # The same bytes under a newer attempt are the same file: record the
+            # attempt and keep the teacher's annotated PDF.
+            sha = hashlib.sha256(content).hexdigest()
+            if _same_bytes_on_disk(target_file, sha):
+                _write_attempt_record(target_dir, sub)
+                result = SubmissionResult(sid, "skipped", sha256=sha)
+                results.append(result)
+                if progress_callback is not None:
+                    progress_callback(result)
+                continue
+
             # Atomic write: temp file then os.replace
             target_dir.mkdir(parents=True, exist_ok=True)
             fd, tmp_path = tempfile.mkstemp(
@@ -511,7 +554,6 @@ async def download_submissions(
                     except OSError:
                         pass
 
-            sha = hashlib.sha256(content).hexdigest()
             result = SubmissionResult(sid, "downloaded", sha256=sha)
             results.append(result)
             if progress_callback is not None:

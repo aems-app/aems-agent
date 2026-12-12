@@ -59,6 +59,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from . import annotation_crud
+from .canvas_download import ATTEMPT_RECORD_NAME
 from .config import (
     AGENT_VERSION,
     API_VERSION,
@@ -1035,6 +1036,10 @@ async def store_submission(
         with suppress(OSError):
             os.unlink(tmp_path)
         raise
+
+    # The stored PDF did not come from a Canvas download, so no attempt is known.
+    with suppress(OSError):
+        (sub_dir / ATTEMPT_RECORD_NAME).unlink(missing_ok=True)
 
     # Remove stale annotated PDF after source replacement
     annotated_path = sub_dir / "submission_annotated.pdf"
