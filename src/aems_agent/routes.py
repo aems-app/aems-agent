@@ -1024,6 +1024,12 @@ async def store_submission(
     sub_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = sub_dir / "submission.pdf"
 
+    # The stored PDF did not come from a Canvas download, so no attempt is known.
+    # Drop the record first: a crash before the replace then costs one download,
+    # never a record that names a Canvas attempt for an uploaded file.
+    with suppress(OSError):
+        (sub_dir / ATTEMPT_RECORD_NAME).unlink(missing_ok=True)
+
     fd, tmp_path = tempfile.mkstemp(dir=str(sub_dir), suffix=".tmp")
     try:
         os.write(fd, data)
@@ -1036,10 +1042,6 @@ async def store_submission(
         with suppress(OSError):
             os.unlink(tmp_path)
         raise
-
-    # The stored PDF did not come from a Canvas download, so no attempt is known.
-    with suppress(OSError):
-        (sub_dir / ATTEMPT_RECORD_NAME).unlink(missing_ok=True)
 
     # Remove stale annotated PDF after source replacement
     annotated_path = sub_dir / "submission_annotated.pdf"
