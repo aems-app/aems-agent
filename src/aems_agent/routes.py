@@ -59,6 +59,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from . import annotation_crud
+from .canvas_download import ATTEMPT_RECORD_NAME
 from .config import (
     AGENT_VERSION,
     API_VERSION,
@@ -1022,6 +1023,12 @@ async def store_submission(
     # Atomic write: temp file then os.replace
     sub_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = sub_dir / "submission.pdf"
+
+    # The stored PDF did not come from a Canvas download, so no attempt is known.
+    # Drop the record first: a crash before the replace then costs one download,
+    # never a record that names a Canvas attempt for an uploaded file.
+    with suppress(OSError):
+        (sub_dir / ATTEMPT_RECORD_NAME).unlink(missing_ok=True)
 
     fd, tmp_path = tempfile.mkstemp(dir=str(sub_dir), suffix=".tmp")
     try:
