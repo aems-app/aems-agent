@@ -8,8 +8,36 @@ Reliability release for the local relay (offline/Desktop Agent grading). No
 API-contract change: `api_version` stays `1.0.0`, so every AEMS web build that
 works with 0.5.1 works with 0.5.2.
 
+### Changed — offline PDFs now match PDFs graded on the server
+
+The bundled `aems-pdf-annotator` moves from `5ddd86f` (2026-11-14) to `05d0e84`
+(annotator master `18f4777` plus the F46 marker-label fix), the same writer the
+AEMS server uses. For a PDF graded or edited through the Desktop Agent this
+means:
+
+- **AI comments are signed "AEMS", not with the teacher's name.** Before, every
+  AI marker in an offline-graded PDF carried the teacher's full name as its
+  author, visible to the student in any PDF reader. Teacher-made comments keep
+  the teacher's name.
+- **Who made a comment is recorded, never guessed.** Moving, retagging or
+  replacing a comment (ink, highlight, textbox) keeps its real origin instead of
+  silently marking it as written by the AI.
+- **Formulas in comment boxes use one embedded sans-serif font.** Greek letters
+  and subscripts (for example τₘₐₓ, ωₙ) are drawn with the bundled DejaVu Sans
+  instead of a mix of serif and sans fallback fonts, and the font is reused
+  across edits rather than added again each time.
+- **A comment box keeps its look when text measurement fails**, instead of
+  being redrawn incorrectly.
+
+(The F46 marker-label fix in `05d0e84` is browser-editor code that the AEMS web
+app serves; it does not change what the agent writes.)
+
 ### Fixed
 
+- **The installed agent now ships the annotator's font file.** The Windows/macOS
+  /Linux bundles previously contained only the annotator's Python code; the
+  packaged font (and contract schema) are now included, so the installed agent
+  writes the same PDFs as a pip install.
 - **A resubmission of the same file size is downloaded again.** The download
   skip compared only the file size, so a student who resubmitted a PDF of the
   same byte size kept the old pages on the teacher's machine. The agent now
@@ -45,6 +73,9 @@ works with 0.5.1 works with 0.5.2.
 ### Maintenance
 
 - black 26.12 formatting on three test files (CI lint job).
+- Regression tests: AI markers authored "AEMS" and the embedded sans font in
+  agent-written PDFs (`tests/test_annotator_pin_parity.py`), and the PyInstaller
+  spec bundling the annotator's package data (`tests/test_packaging.py`).
 
 ## 0.5.1 — 2026-07-19
 
