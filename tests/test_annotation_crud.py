@@ -34,7 +34,9 @@ from aems_pdf_annotator import (
     ],
 )
 def test_scoped_identifier_preserves_safe_identity_and_rejects_delimiters(
-    stable_id: str | None, xref: int | None, expected: str | None,
+    stable_id: str | None,
+    xref: int | None,
+    expected: str | None,
 ) -> None:
     from aems_agent.annotation_crud import _scoped_identifier
 
@@ -716,17 +718,19 @@ class TestHighlightQuadRoundTrip:
         assert got["anchor_text"] == "the quick brown fox jumps"
         assert str(got.get("source")) == "HUMAN"
 
+
 @pytest.mark.parametrize("stable_id", ["legacy/id", "legacy id", "#hash", "legacy\u00e9"])
 @pytest.mark.parametrize("xref", [42, None])
 def test_implicit_native_id_outside_host_route_alphabet_uses_only_known_xref(
-    stable_id: str, xref: int | None,
+    stable_id: str,
+    xref: int | None,
 ) -> None:
     from aems_agent.annotation_crud import _scoped_identifier
 
     expected = "xref:42" if xref is not None else None
-    assert _scoped_identifier(stable_id, xref) == expected, (
-        "unsafe implicit native ID leaked into the host annotation route"
-    )
+    assert (
+        _scoped_identifier(stable_id, xref) == expected
+    ), "unsafe implicit native ID leaked into the host annotation route"
 
 
 def test_annotation_selector_never_uses_author_title_as_canonical_identity() -> None:
@@ -735,6 +739,7 @@ def test_annotation_selector_never_uses_author_title_as_canonical_identity() -> 
     author_only = {"title": "requested-id", "xref": 42, "content": "UNCHANGED"}
     assert select_annotation_entry([author_only], "requested-id", 42) is None
     assert author_only == {"title": "requested-id", "xref": 42, "content": "UNCHANGED"}
+
 
 @pytest.mark.parametrize(
     "entry,stable_id",
@@ -748,13 +753,15 @@ def test_annotation_selector_never_uses_author_title_as_canonical_identity() -> 
     ],
 )
 def test_annotation_selector_distinguishes_typed_native_ids_from_wire_envelopes(
-    entry: dict, stable_id: str,
+    entry: dict,
+    stable_id: str,
 ) -> None:
     from aems_agent.annotation_crud import select_annotation_entry
 
     before = dict(entry)
     assert select_annotation_entry([entry], stable_id, 42) is entry
     assert entry == before
+
 
 @pytest.mark.parametrize("stable_id", ["shared-id", "id:foo", "xref:123"])
 def test_entry_selection_never_recovers_a_missing_scope_from_a_unique_id(
