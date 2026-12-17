@@ -475,3 +475,24 @@ def test_build_macos_dmg_stages_app_launch_helper_and_applications_alias(
     assert "xattr -dr com.apple.quarantine" in helper_text
     assert 'open "$APP"' in helper_text
     assert symlink_calls == [("/Applications", srcfolder / "Applications")]
+
+
+def test_spec_bundles_annotator_data_files() -> None:
+    """The frozen agent must carry the annotator's packaged font.
+
+    Defect class: package data dropped from the PyInstaller bundle. From the
+    05d0e84 annotator pin on, native textboxes embed
+    ``aems_pdf_annotator/fonts/DejaVuSans.ttf``. PyInstaller collects only
+    Python modules unless the spec names package data, so the installed agent
+    shipped without the font (measured: 0 DejaVuSans.ttf in dist/aems-agent)
+    while every pip-installed test passed.
+    """
+    import aems_pdf_annotator
+
+    font = Path(aems_pdf_annotator.__file__).parent / "fonts" / "DejaVuSans.ttf"
+    assert font.is_file(), "annotator pin no longer ships the textbox font"
+
+    spec = (Path(__file__).resolve().parents[1] / "packaging" / "aems-agent.spec").read_text(
+        encoding="utf-8"
+    )
+    assert "collect_data_files('aems_pdf_annotator')" in spec
