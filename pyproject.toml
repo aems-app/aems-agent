@@ -39,10 +39,13 @@ dependencies = [
     # pillow<10.3 is vulnerable to CVE-2023-50447 (ImageMath eval) and
     # CVE-2024-28219 (_imagingcms buffer overflow).
     "pillow>=10.3.0",
-    # Pinned git tag (public repo): PyPI still carries only 0.2.0, which lacks
-    # the highlight-quads round-trip this agent version requires. Repoint to
-    # PyPI once 0.3.0 is published there.
-    "aems-pdf-annotator @ git+https://github.com/aems-app/aems-pdf-annotator.git@5ddd86f32ffd6dc6c8ab92593faef8b128b62022",
+    # Pinned immutable commit (public repo): PyPI still carries only 0.2.0, which
+    # lacks the highlight-quads round-trip this agent version requires. This
+    # commit matches the annotator the AEMS server vendors (AI markers authored
+    # "AEMS", recorded marker provenance, embedded DejaVu Sans in textboxes), so
+    # offline-graded PDFs match server-path PDFs. Repoint to PyPI once a
+    # quads-capable release is published there.
+    "aems-pdf-annotator @ git+https://github.com/aems-app/aems-pdf-annotator.git@05d0e84ff5a3d89907dc1241b5f7e798d1e93f3a",
     "pymupdf>=1.25.0",
     # pystray is required for the tray notification that surfaces the
     # pairing PIN to the user.  Without it the agent falls back to
