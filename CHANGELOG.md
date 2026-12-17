@@ -2,6 +2,50 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
+## 0.5.2 — unreleased (prepared 2026-12-17)
+
+Reliability release for the local relay (offline/Desktop Agent grading). No
+API-contract change: `api_version` stays `1.0.0`, so every AEMS web build that
+works with 0.5.1 works with 0.5.2.
+
+### Fixed
+
+- **A resubmission of the same file size is downloaded again.** The download
+  skip compared only the file size, so a student who resubmitted a PDF of the
+  same byte size kept the old pages on the teacher's machine. The agent now
+  records the Canvas attempt beside each downloaded PDF (`submission.attempt`)
+  and fetches a newer attempt; identical bytes keep the teacher's annotated PDF,
+  an older manifest can never restore older pages, and a PDF uploaded through the
+  web app drops the record (#11).
+- **Annotation edits notify the page that issued them.** The bundled
+  `aems-pdf-annotator` is advanced to the completion-notification release, so
+  the review page learns when a local annotation write has finished (#10).
+- **Comment text in the annotated PDF is no longer cut off or painted outside
+  its box.** Long comments containing non-breaking spaces, CRLF, zero-width or
+  combining characters, soft hyphens or C1 control characters could lose their
+  final words; glyph ink could spill outside the comment box. The agent now uses
+  the shared annotator writer for all of these, and rejects NUL characters in
+  annotation text with a clear error instead of writing a truncated comment
+  (the original PDF is left unchanged) (#5-#9).
+- **Teacher edits keep the right annotation and position.** Annotation identities
+  and PDF coordinates are preserved exactly when a comment is created or edited
+  in the local review (#5).
+- **Highlights on cropped or rotated pages are stored in the right place**
+  (CropBox/rotation-aware highlight geometry; the unsupported rotated-and-cropped
+  case is refused rather than written in the wrong place).
+- **The tray icon is shown by default.** Installed agents started without a tray
+  icon, so a running agent looked dead. `--no-tray` is the explicit headless
+  opt-out (#4).
+- **An unreadable agent configuration is recoverable.** A damaged config file no
+  longer leaves the agent in a startup dead end or overwrites pairing/storage
+  settings with defaults; self-hosted Canvas host allowlist errors name the
+  rejected host and how to fix it; Canvas host and student identities are
+  normalised (#3).
+
+### Maintenance
+
+- black 26.12 formatting on three test files (CI lint job).
+
 ## 0.5.1 — 2026-07-19
 
 Packaging fix on top of 0.5.0 (whose executables shipped annotator 0.2.0 from
