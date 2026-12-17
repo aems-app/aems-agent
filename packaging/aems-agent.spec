@@ -21,6 +21,8 @@ SRC_ROOT = PROJECT_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
+from PyInstaller.utils.hooks import collect_data_files
+
 from aems_agent.icons import ensure_windows_icon
 
 WINDOWS_ICON_PATH = ensure_windows_icon(PROJECT_ROOT / "packaging" / "icon.ico")
@@ -49,7 +51,12 @@ a = Analysis(
             str(PROJECT_ROOT / 'src' / 'aems_agent' / 'assets' / 'aems-logo-mask.png'),
             'aems_agent/assets',
         ),
-    ],
+    ]
+    # Annotator package data: native textboxes embed
+    # aems_pdf_annotator/fonts/DejaVuSans.ttf. PyInstaller bundles only
+    # Python modules unless package data is named, so without this the
+    # installed agent cannot draw notation glyphs the server path draws.
+    + collect_data_files('aems_pdf_annotator'),
     hiddenimports=[
         'uvicorn.logging',
         'uvicorn.loops',

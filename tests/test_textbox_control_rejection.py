@@ -1,4 +1,5 @@
 """Agent rejects native C-string terminators before opening a PDF write."""
+
 from pathlib import Path
 
 import pymupdf
@@ -19,8 +20,9 @@ def test_nul_content_is_an_atomic_input_error(tmp_path: Path, operation: str) ->
     payload = {"content": "Accepted prefix\x00LOSTTAIL"}
     with pytest.raises(ValueError, match="NUL"):
         if operation == "create":
-            add_annotation(path, {**payload, "type": "textbox", "page_index": 0,
-                                  "rect": [50, 770, 160, 792]})
+            add_annotation(
+                path, {**payload, "type": "textbox", "page_index": 0, "rect": [50, 770, 160, 792]}
+            )
         else:
             update_annotation(path, "control-target", payload)
     assert path.read_bytes() == before
