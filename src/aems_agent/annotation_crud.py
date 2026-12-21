@@ -529,8 +529,10 @@ def add_annotation(
     # Verdict
     is_verdict = _parse_bool_field(payload, "is_verdict") or False
 
-    # Grader name
-    grader_name = resolve_annotation_author(payload.get("grader_name"), language)
+    # Grader name; undoing a delete sends the comment's old author as ``author_name``
+    grader_name = resolve_annotation_author(
+        payload.get("grader_name") or payload.get("author_name"), language
+    )
 
     # Drawing-specific fields
     drawing_style: Optional[str] = payload.get("drawing_style")
