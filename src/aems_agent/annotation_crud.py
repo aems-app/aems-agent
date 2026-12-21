@@ -26,6 +26,8 @@ from aems_pdf_annotator import (
     AnnotationSource,
 )
 
+from .annotation_author import resolve_annotation_author
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -483,8 +485,13 @@ def get_version(pdf_path: Path) -> Dict[str, Any]:
     return {"success": True, "version": version}
 
 
-def add_annotation(pdf_path: Path, payload: Dict[str, Any]) -> Dict[str, Any]:
+def add_annotation(
+    pdf_path: Path, payload: Dict[str, Any], *, language: Optional[str] = None
+) -> Dict[str, Any]:
     """Add a new annotation to the PDF.
+
+    ``language`` is the exam's feedback language; a comment sent without a
+    ``grader_name`` is signed with the neutral teacher label in it.
 
     Raises ``ValueError`` on invalid input.
     """
@@ -523,7 +530,7 @@ def add_annotation(pdf_path: Path, payload: Dict[str, Any]) -> Dict[str, Any]:
     is_verdict = _parse_bool_field(payload, "is_verdict") or False
 
     # Grader name
-    grader_name = (payload.get("grader_name") or "Teacher").strip()
+    grader_name = resolve_annotation_author(payload.get("grader_name"), language)
 
     # Drawing-specific fields
     drawing_style: Optional[str] = payload.get("drawing_style")
@@ -649,8 +656,13 @@ def update_annotation(
     pdf_path: Path,
     annotation_id: str,
     payload: Dict[str, Any],
+    *,
+    language: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Update an existing annotation.
+
+    ``language`` is the exam's feedback language, used to sign a comment that has
+    no author (or an earlier agent's English "Teacher").
 
     Raises ``ValueError`` on invalid input, ``FileNotFoundError`` if the
     annotation is not found.
@@ -730,7 +742,7 @@ def update_annotation(
             if new_page_index is not None:
                 new_page_index = _validate_page_index(new_page_index, page_count)
 
-            # Grader name fallback: payload > existing annotation author > "Teacher"
+            # Author: payload > existing annotation author > label in the exam language
             if not grader_name:
                 existing = annotator.find_annotation_by_id(canonical_identifier)
                 if existing:
@@ -740,8 +752,7 @@ def update_annotation(
                     found = select_annotation_entry(page_anns, stable_id=None, xref=existing_xref)
                     if found:
                         grader_name = found.get("grader_name") or None
-                if not grader_name:
-                    grader_name = "Teacher"
+            grader_name = resolve_annotation_author(grader_name, language)
 
             # Convert rect from PDF-space (bottom-left origin) to
             # PyMuPDF-space (top-left origin), same as add_annotation does.

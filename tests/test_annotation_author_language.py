@@ -182,9 +182,7 @@ def test_the_create_route_signs_in_the_stored_language(
     if stored is not None:
         _store_results(tmp_storage_path, stored)
 
-    response = agent_client.post(
-        "/annotations/a1/s1", json=COMMENT, headers=_headers(auth_headers)
-    )
+    response = agent_client.post("/annotations/a1/s1", json=COMMENT, headers=_headers(auth_headers))
 
     assert response.status_code == 201
     assert _authors(path) == [expected]

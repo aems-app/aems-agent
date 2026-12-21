@@ -8,6 +8,15 @@ Reliability release for the local relay (offline/Desktop Agent grading). No
 API-contract change: `api_version` stays `1.0.0`, so every AEMS web build that
 works with 0.5.1 works with 0.5.2.
 
+### Fixed — teacher comments are signed in the exam's language
+
+- **A comment the teacher adds or edits is no longer signed "Teacher" on a
+  non-English exam.** The student sees this name in the PDF. The agent now signs
+  with the neutral label in the feedback language recorded with the grading
+  result ("Lärare" for Swedish), and leaves the comment unsigned when no
+  supported language is recorded. Editing a comment an earlier agent signed
+  "Teacher" corrects it; a real name is kept.
+
 ### Changed — offline PDFs now match PDFs graded on the server
 
 The bundled `aems-pdf-annotator` moves from `5ddd86f` (2026-11-14) to `05d0e84`

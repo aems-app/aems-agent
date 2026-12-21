@@ -59,6 +59,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from . import annotation_crud
+from .annotation_author import stored_feedback_language
 from .canvas_download import ATTEMPT_RECORD_NAME
 from .config import (
     AGENT_VERSION,
@@ -248,6 +249,12 @@ def _assignment_dir(storage_path: Path, assignment_id: str) -> Path:
 def _annotated_pdf_path(storage_path: Path, assignment_id: str, submission_id: str) -> Path:
     """Get the annotated PDF path for a submission."""
     return _submission_dir(storage_path, assignment_id, submission_id) / "submission_annotated.pdf"
+
+
+def _feedback_language(storage_path: Path, assignment_id: str, submission_id: str) -> Optional[str]:
+    """The feedback language recorded in a submission's stored results, if any."""
+    results_dir = validate_path_within_storage(storage_path, "_data", assignment_id, "results")
+    return stored_feedback_language(results_dir / f"{submission_id}.json")
 
 
 def _compute_sha256(data: bytes) -> str:
@@ -1665,7 +1672,9 @@ async def create_annotation(
         raise HTTPException(status_code=404, detail="Annotated PDF not found")
     payload = await _read_json_body(request)
     try:
-        return annotation_crud.add_annotation(pdf_path, payload)
+        return annotation_crud.add_annotation(
+            pdf_path, payload, language=_feedback_language(storage_path, aid, sid)
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -1689,7 +1698,9 @@ async def update_annotation_route(
         raise HTTPException(status_code=404, detail="Annotated PDF not found")
     payload = await _read_json_body(request)
     try:
-        return annotation_crud.update_annotation(pdf_path, annot_id, payload)
+        return annotation_crud.update_annotation(
+            pdf_path, annot_id, payload, language=_feedback_language(storage_path, aid, sid)
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except FileNotFoundError:
