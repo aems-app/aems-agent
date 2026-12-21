@@ -208,3 +208,18 @@ def test_the_edit_route_signs_in_the_stored_language(
     assert response.status_code == 200
     assert response.json()["annotation"]["grader_name"] == "Lärare"
     assert _authors(path) == ["Lärare"]
+
+
+@pytest.mark.parametrize(
+    ("author_name", "expected"),
+    [("Karin Lind", "Karin Lind"), ("Teacher", "Lärare"), ("", "Lärare")],
+)
+def test_undoing_a_delete_keeps_the_comments_author(
+    tmp_path: Path, author_name: str, expected: str
+) -> None:
+    """The browser re-creates a deleted comment with its old author in ``author_name``."""
+    pdf = _pdf(tmp_path / "a.pdf")
+    add_annotation(pdf, {**COMMENT, "author_name": author_name}, language="sv")
+    with fitz.open(str(pdf)) as doc:
+        authors = [a.info.get("title") for page in doc for a in page.annots() or ()]
+    assert authors == [expected]
