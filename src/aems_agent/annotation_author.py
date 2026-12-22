@@ -17,7 +17,11 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from aems_pdf_annotator.core import AI_MARKER_AUTHOR, _decode_subject_metadata
+from aems_pdf_annotator.core import (
+    AI_MARKER_AUTHOR,
+    _decode_subject_metadata,
+    _normalize_pdf_author_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,22 +54,17 @@ def resolve_annotation_author(name: Optional[str], language: Optional[str]) -> O
 
 
 def sign_changed_comment(annotator: Any, page_index: int, xref: int, author: Optional[str]) -> None:
-    """Sign the stored comment ``xref`` with ``author`` when it still has a signature that is
-    not the teacher's, and an AI comment with "AEMS".
+    """Sign the stored comment ``xref`` with its resolved ``author``, an AI comment with "AEMS".
 
     The annotator package itself keeps "AEMS" on every comment the AI created, so this runs
-    after its write. A teacher's name is kept, and without an ``author`` nothing changes.
+    after its write. Without an ``author`` the signature stays as it is.
     """
     page = annotator.doc[page_index]  # an annotation is only usable while its page is held
     annotation = page.load_annot(xref)
-    title = annotation.info["title"]
-    source = _decode_subject_metadata(annotation.info["subject"])["source"]
-    if source == "AI":
+    if _decode_subject_metadata(annotation.info["subject"])["source"] == "AI":
         author = AI_MARKER_AUTHOR
-    elif source is None or title not in (AI_MARKER_AUTHOR, ENGLISH_LABEL):
-        return
-    if author and author != title:
-        annotation.set_info(title=author)
+    if author:
+        annotation.set_info(title=_normalize_pdf_author_name(author))
 
 
 def stored_feedback_language(results_path: Path) -> Optional[str]:

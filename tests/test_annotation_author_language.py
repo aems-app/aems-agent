@@ -213,6 +213,15 @@ def test_a_name_on_an_edited_ai_comment_is_kept(tmp_path: Path) -> None:
     assert _edit(path, "sv", content="Redigerad igen") == ["Anna Berg"]
 
 
+@pytest.mark.parametrize("source", [AnnotationSource.AI, AnnotationSource.HUMAN])
+def test_a_role_after_a_name_is_left_out_on_every_comment(
+    tmp_path: Path, source: AnnotationSource
+) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, source)
+    edited = _edit(path, "sv", source="HUMAN", grader_name="Anna Berg (Teacher)")
+    assert edited == ["Anna Berg"]
+
+
 # --- through the routes: the language comes from the stored results ---------
 
 

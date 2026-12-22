@@ -394,6 +394,31 @@ def test_the_teacher_can_write_between_the_delete_and_the_undo(agent: Agent) -> 
     assert note["NM"] != back["NM"]
 
 
+def test_two_comments_in_one_place_come_back_last_deleted_first(agent: Agent) -> None:
+    note = {"kind": AnnotationType.TEXT, "comment": "Rätt.", "color": AnnotationColor.GREEN}
+    agent.start(
+        {**note, "check_id": "Q1-01", "bbox": BBox(x0=60, y0=100, x1=80, y1=120)},
+        {**note, "check_id": "Q2-01", "bbox": BBox(x0=60, y0=103, x1=80, y1=123)},
+    )
+    first, second = agent.listed()
+    agent.delete(first)
+    agent.delete(second)
+
+    assert agent.create(undo_delete(second))["check_id"] == "Q2-01"
+    assert agent.create(undo_delete(first))["check_id"] == "Q1-01"
+
+
+def test_two_strokes_come_back_as_themselves(agent: Agent) -> None:
+    lower = [[x, y - 200] for x, y in STROKE["points"]]
+    agent.start({**TEACHER, **STROKE}, {**TEACHER, **STROKE, "points": lower})
+    first, second = agent.listed()
+    agent.delete(first)
+    agent.delete(second)
+
+    assert agent.create(undo_delete_markup(first))["stable_id"] == first["stable_id"]
+    assert agent.create(undo_delete_markup(second))["stable_id"] == second["stable_id"]
+
+
 # --- a new comment is never taken for a deleted one -------------------------
 
 
@@ -419,6 +444,20 @@ def test_a_new_comment_is_not_the_deleted_one(agent: Agent, difference: Dict[str
     assert created["stable_id"] != verdict["stable_id"]
     assert (created["is_verdict"], created["check_id"]) == (False, None)
     assert agent.stored()[0]["CreationDate"] > "D:20260102"
+
+
+def test_a_comment_deleted_for_one_student_is_not_given_to_another(agent: Agent) -> None:
+    agent.start(VERDICT)
+    (verdict,) = agent.listed()
+    agent.delete(verdict)
+    other = agent.storage / "a1" / "s2" / agent.path.name
+    other.parent.mkdir(parents=True)
+    other.write_bytes(agent.path.read_bytes())
+
+    body = undo_delete(verdict)
+    response = agent.client.post("/annotations/a1/s2", json=body, headers=agent.headers)
+
+    assert response.json()["annotation"]["stable_id"] != verdict["stable_id"]
 
 
 def test_a_deleted_comment_comes_back_once(agent: Agent) -> None:
