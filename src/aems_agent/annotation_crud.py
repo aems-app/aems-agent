@@ -26,7 +26,8 @@ from aems_pdf_annotator import (
     AnnotationSource,
 )
 
-from .annotation_author import resolve_annotation_author
+from .annotation_author import resolve_annotation_author, sign_changed_comment
+from .deleted_annotations import DeletedAnnotation, DeletedAnnotations
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,9 @@ _KIND_MAP: Dict[str, AnnotationType] = {
     "textbox": AnnotationType.TEXTBOX,
     "drawing": AnnotationType.DRAWING,
 }
+
+# The page undoes the delete of a pen stroke with this name.
+_KIND_ALIASES = {"stroke": "drawing"}
 
 _IDENTIFIER_RE = re.compile(r"^[a-zA-Z0-9:|\-_]+$")
 
@@ -137,6 +141,19 @@ def _page_quad_geometry_supported(page: Any) -> bool:
         return bool(abs(cb.x0 - mb.x0) <= 0.5 and abs(cb.y0 - mb.y0) <= 0.5)
     except Exception:
         return True
+
+
+def _quads_to_native(quads: List[List[float]], page: Any) -> List[List[float]]:
+    """Per-line highlight rects from PDF user space to page space.
+
+    Raises ``ValueError`` on the one geometry the transform cannot place exactly, rather
+    than writing a mis-located highlight.
+    """
+    if not _page_quad_geometry_supported(page):
+        raise ValueError(
+            "extend/shorten is not supported on pages that are both rotated and cropped"
+        )
+    return [_pdf_quad_to_pymupdf(quad, page) for quad in quads]
 
 
 # ---------------------------------------------------------------------------
@@ -407,6 +424,7 @@ def _validate_color(color_name: str) -> AnnotationColor:
 def _validate_kind(kind_name: str) -> AnnotationType:
     """Validate annotation kind and return the enum."""
     normalized = kind_name.strip().lower()
+    normalized = _KIND_ALIASES.get(normalized, normalized)
     if normalized not in _KIND_MAP:
         raise ValueError(f"type must be one of: {', '.join(sorted(_KIND_MAP))}")
     return _KIND_MAP[normalized]
@@ -422,6 +440,59 @@ def _validate_points(points: Any) -> List[List[float]]:
         if not all(isinstance(v, (int, float)) for v in pt):
             raise ValueError("Point coordinates must be numbers")
     return [[float(p[0]), float(p[1])] for p in points]
+
+
+def _validate_drawing(
+    drawing_style: Any, points: Optional[List[List[float]]], stroke_width: Any, stroke_opacity: Any
+) -> None:
+    """Validate the fields a new pen stroke needs."""
+    if drawing_style not in ("pen", "highlighter"):
+        raise ValueError("drawing_style required for drawing type")
+    if not points or len(points) < 2:
+        raise ValueError("points required with at least 2 points")
+    if stroke_width is not None and (
+        not isinstance(stroke_width, (int, float)) or stroke_width <= 0
+    ):
+        raise ValueError("stroke_width must be a positive number")
+    if stroke_opacity is not None and (
+        not isinstance(stroke_opacity, (int, float)) or not (0 <= stroke_opacity <= 1)
+    ):
+        raise ValueError("stroke_opacity must be 0.0-1.0")
+
+
+def _validate_quads(quads: Any) -> List[List[float]]:
+    """Validate the per-line rects of a highlight."""
+    if not isinstance(quads, list) or not quads:
+        raise ValueError("quads must be a non-empty list of [x0, y0, x1, y1]")
+    if any(not isinstance(quad, (list, tuple)) or len(quad) != 4 for quad in quads):
+        raise ValueError("each quad must be [x0, y0, x1, y1]")
+    try:
+        values = [[float(v) for v in quad] for quad in quads]
+    except (TypeError, ValueError):
+        raise ValueError("quad values must be numbers")
+    if any(not math.isfinite(v) for quad in values for v in quad):
+        raise ValueError("quad values must be finite")
+    return values
+
+
+def _parse_anchor(payload: Dict[str, Any]) -> Tuple[Optional[List[List[float]]], Optional[str]]:
+    """The lines (``quads``) and the words (``anchor_text``) a highlight marks."""
+    quads = None if payload.get("quads") is None else _validate_quads(payload["quads"])
+    anchor_text = payload.get("anchor_text")
+    if anchor_text is not None and not isinstance(anchor_text, str):
+        raise ValueError("anchor_text must be a string")
+    return quads, anchor_text
+
+
+def _validate_check_id(check_id: Any) -> Optional[str]:
+    """Validate the check a comment belongs to; a verdict's check names its task."""
+    if check_id is None or check_id == "":
+        return None
+    if not isinstance(check_id, str) or len(check_id) > MAX_IDENTIFIER_LENGTH:
+        raise ValueError("check_id must be a string of at most 500 characters")
+    if "|" in check_id:  # separates the fields a comment stores
+        raise ValueError("check_id must not contain '|'")
+    return check_id
 
 
 def _validate_stroke_color_rgb(value: Any) -> List[int]:
@@ -486,12 +557,18 @@ def get_version(pdf_path: Path) -> Dict[str, Any]:
 
 
 def add_annotation(
-    pdf_path: Path, payload: Dict[str, Any], *, language: Optional[str] = None
+    pdf_path: Path,
+    payload: Dict[str, Any],
+    *,
+    language: Optional[str] = None,
+    deleted: Optional[DeletedAnnotations] = None,
 ) -> Dict[str, Any]:
-    """Add a new annotation to the PDF.
+    """Add a new annotation to the PDF, or bring back a deleted one.
 
     ``language`` is the exam's feedback language; a comment sent without a
-    ``grader_name`` is signed with the neutral teacher label in it.
+    ``grader_name`` is signed with the neutral teacher label in it. A request that
+    describes one of the ``deleted`` comments is the undo of that delete and gives
+    back the same comment.
 
     Raises ``ValueError`` on invalid input.
     """
@@ -505,13 +582,12 @@ def add_annotation(
 
     # Content
     content = (payload.get("content") or "").strip()
-    kind_str = (payload.get("kind") or payload.get("type") or "text").strip().lower()
 
     if content:
         _validate_content(content)
 
     # Kind
-    kind = _validate_kind(kind_str)
+    kind = _validate_kind(payload.get("kind") or payload.get("type") or "text")
 
     # Color
     color_name = (payload.get("color") or "amber").strip().lower()
@@ -526,13 +602,18 @@ def add_annotation(
     source_str = (payload.get("source") or "HUMAN").strip().upper()
     source = AnnotationSource.HUMAN if source_str == "HUMAN" else AnnotationSource.AI
 
-    # Verdict
+    # Verdict and the check or task the comment belongs to
     is_verdict = _parse_bool_field(payload, "is_verdict") or False
+    check_id = _validate_check_id(payload.get("check_id"))
+
+    # The painted lines and words of a highlight
+    quads, anchor_text = _parse_anchor(payload)
+    if kind != AnnotationType.HIGHLIGHT and (quads is not None or anchor_text is not None):
+        raise ValueError("quads and anchor_text are only valid on highlight annotations")
 
     # Grader name; undoing a delete sends the comment's old author as ``author_name``
-    grader_name = resolve_annotation_author(
-        payload.get("grader_name") or payload.get("author_name"), language
-    )
+    sent_author = payload.get("grader_name") or payload.get("author_name")
+    grader_name = resolve_annotation_author(sent_author, language)
 
     # Drawing-specific fields
     drawing_style: Optional[str] = payload.get("drawing_style")
@@ -547,22 +628,7 @@ def add_annotation(
     if payload.get("stroke_color_rgb") is not None:
         stroke_color_rgb = _validate_stroke_color_rgb(payload["stroke_color_rgb"])
 
-    # Validate drawing-specific requirements
-    if kind_str == "drawing":
-        if drawing_style not in ("pen", "highlighter"):
-            raise ValueError("drawing_style required for drawing type")
-        if not points or len(points) < 2:
-            raise ValueError("points required with at least 2 points")
-        if stroke_width is not None and (
-            not isinstance(stroke_width, (int, float)) or stroke_width <= 0
-        ):
-            raise ValueError("stroke_width must be a positive number")
-        if stroke_opacity is not None and (
-            not isinstance(stroke_opacity, (int, float)) or not (0 <= stroke_opacity <= 1)
-        ):
-            raise ValueError("stroke_opacity must be 0.0-1.0")
-
-    if kind_str == "textbox" and rect_values is None:
+    if kind == AnnotationType.TEXTBOX and rect_values is None:
         raise ValueError("rect required for textbox type")
 
     # --- Acquire lock, write annotation ---
@@ -582,10 +648,46 @@ def add_annotation(
             # for rect-based annotations, so we convert once here (like the
             # server does in its create handler).
             # Drawing points are converted internally by PDFAnnotator.
-            bbox: Optional[BBox] = None
+            native_rect: Optional[List[float]] = None
+            native_quads: Optional[List[BBox]] = None
             if rect_values is not None:
-                pymupdf_rect = pdf_rect_to_native(rect_values, page)
-                bbox = BBox.from_list(pymupdf_rect)
+                native_rect = list(pdf_rect_to_native(rect_values, page))
+
+            restored: Optional[DeletedAnnotation] = None
+            if deleted is not None:
+                restored = deleted.find(
+                    pdf_path,
+                    page_index=page_index,
+                    kind=kind.value,
+                    content=content,
+                    author=str(sent_author or "").strip(),
+                    rect=native_rect,
+                    points=points,
+                )
+            if restored is not None and restored.is_in(annotator):
+                restored = None
+            if restored is not None:
+                # Drawn from what the comment was; ``give_back`` then writes the rest.
+                content = restored.entry["content"]
+                drawing_style = restored.entry.get("drawing_style") or "pen"
+                points = restored.entry.get("points")
+                stroke_color_rgb = restored.entry.get("stroke_color_rgb") or stroke_color_rgb
+                native_rect = restored.entry["rect"]
+            elif kind == AnnotationType.DRAWING:
+                _validate_drawing(drawing_style, points, stroke_width, stroke_opacity)
+            elif quads is not None:
+                native_quads = [BBox.from_list(quad) for quad in _quads_to_native(quads, page)]
+
+            bbox: Optional[BBox] = None
+            if native_rect is not None:
+                bbox = BBox.from_list(native_rect)
+            elif native_quads:
+                bbox = BBox(
+                    x0=min(quad.x0 for quad in native_quads),
+                    y0=min(quad.y0 for quad in native_quads),
+                    x1=max(quad.x1 for quad in native_quads),
+                    y1=max(quad.y1 for quad in native_quads),
+                )
             else:
                 # Generate default rect in PyMuPDF coords
                 default_width = min(220.0, page_width - 96.0)
@@ -605,6 +707,7 @@ def add_annotation(
                 kind=kind,
                 color=color,
                 comment=content,
+                check_id=check_id,
                 is_system_generated=(source == AnnotationSource.AI),
                 grader_name=grader_name,
                 source=source,
@@ -614,6 +717,8 @@ def add_annotation(
                 stroke_width=stroke_width,
                 stroke_opacity=stroke_opacity,
                 stroke_color_rgb=stroke_color_rgb,
+                quads=native_quads,
+                anchor_text=anchor_text,
             )
 
             rotation_options = (
@@ -624,11 +729,24 @@ def add_annotation(
             if not annotator.add_annotation(annotation, **rotation_options):
                 raise RuntimeError("Failed to add annotation to PDF")
 
-            annotator.save()
+            created = select_annotation_entry(
+                annotator.get_annotations_on_page(page_index), stable_id=annotation.id, xref=None
+            )
+            if created is not None:
+                if restored is not None:
+                    restored.give_back(annotator, created["xref"])
+                sign_changed_comment(annotator, page_index, created["xref"], grader_name)
 
-            # Find the newly created annotation
-            page_annotations = annotator.get_annotations_on_page(page_index)
-            created = select_annotation_entry(page_annotations, stable_id=annotation.id, xref=None)
+            annotator.save()
+            if deleted is not None and restored is not None:
+                deleted.forget(pdf_path, restored)
+
+            if created is not None:
+                created = select_annotation_entry(
+                    annotator.get_annotations_on_page(page_index),
+                    stable_id=None,
+                    xref=created["xref"],
+                )
             created_serialized = serialize_annotation_entry(created)
 
             if not created_serialized:
@@ -696,22 +814,7 @@ def update_annotation(
     # bottom-left space as ``rect``) plus the re-derived anchor phrase. Mirrors
     # the AEMS canvas/offline annotation handlers so Canvas-produced anchored
     # highlights opened through the local agent are not collapsed on edit.
-    new_quads = payload.get("quads")
-    new_anchor_text = payload.get("anchor_text")
-    if new_quads is not None:
-        if not isinstance(new_quads, list) or not new_quads:
-            raise ValueError("quads must be a non-empty list of [x0, y0, x1, y1]")
-        for quad in new_quads:
-            if not isinstance(quad, (list, tuple)) or len(quad) != 4:
-                raise ValueError("each quad must be [x0, y0, x1, y1]")
-            try:
-                _floats = [float(v) for v in quad]
-            except (TypeError, ValueError):
-                raise ValueError("quad values must be numbers")
-            if any(not math.isfinite(v) for v in _floats):
-                raise ValueError("quad values must be finite")
-    if new_anchor_text is not None and not isinstance(new_anchor_text, str):
-        raise ValueError("anchor_text must be a string")
+    new_quads, new_anchor_text = _parse_anchor(payload)
 
     if new_content is not None:
         _validate_content(new_content)
@@ -769,18 +872,7 @@ def update_annotation(
                 if new_rect is not None:
                     rect_tuple = tuple(pdf_rect_to_native(list(new_rect), page_obj))
                 if new_quads is not None:
-                    # Text-anchored quads carry raw PDF user-space coordinates;
-                    # reject on the one geometry the transform cannot place exactly
-                    # rather than writing a mis-located highlight (the AI highlight
-                    # and comment tether still work — nothing is dropped).
-                    if not _page_quad_geometry_supported(page_obj):
-                        raise ValueError(
-                            "extend/shorten is not supported on pages that are "
-                            "both rotated and cropped"
-                        )
-                    quads_converted = [
-                        _pdf_quad_to_pymupdf(list(quad), page_obj) for quad in new_quads
-                    ]
+                    quads_converted = _quads_to_native(new_quads, page_obj)
 
             # The text-anchored-highlight kwargs (new_quads / new_anchor_text) are
             # only understood by newer aems_pdf_annotator packages. Pass them ONLY
@@ -827,15 +919,16 @@ def update_annotation(
             if not success:
                 raise FileNotFoundError("Annotation not found or update failed")
 
+            updated_ann: Optional[Dict[str, Any]] = None
+            result = annotator.find_annotation_by_id(_scoped_identifier(stable_id, xref_value))
+            if result:
+                page_idx, updated_xref = result[0], result[1].xref
+                sign_changed_comment(annotator, page_idx, updated_xref, grader_name)
+
             annotator.save()
 
             # Re-read annotations to find the updated one
-            updated_ann: Optional[Dict[str, Any]] = None
-
-            result = annotator.find_annotation_by_id(_scoped_identifier(stable_id, xref_value))
             if result:
-                page_idx, annotation = result
-                updated_xref = annotation.xref
                 updated_ann = select_annotation_entry(
                     annotator.get_annotations_on_page(page_idx),
                     stable_id=None,
@@ -847,8 +940,10 @@ def update_annotation(
     return {"success": True, "annotation": serialized}
 
 
-def delete_annotation(pdf_path: Path, annotation_id: str) -> Dict[str, Any]:
-    """Delete an annotation from the PDF.
+def delete_annotation(
+    pdf_path: Path, annotation_id: str, *, deleted: Optional[DeletedAnnotations] = None
+) -> Dict[str, Any]:
+    """Delete an annotation from the PDF; ``deleted`` remembers it for an undo.
 
     Raises ``FileNotFoundError`` if the annotation is not found.
     """
@@ -860,9 +955,16 @@ def delete_annotation(pdf_path: Path, annotation_id: str) -> Dict[str, Any]:
     lock = _get_pdf_lock(pdf_path)
     with lock:
         with PDFAnnotator(pdf_path) as annotator:
+            found = annotator.find_annotation_by_id(canonical_identifier)
+            entry = found and select_annotation_entry(
+                annotator.get_annotations_on_page(found[0]), stable_id=None, xref=found[1].xref
+            )
+            remembered = DeletedAnnotation.read(annotator, entry) if entry else None
             success = annotator.delete_annotation(canonical_identifier)
             if not success:
                 raise FileNotFoundError("Annotation not found or delete failed")
             annotator.save()
+            if deleted is not None and remembered is not None:
+                deleted.remember(pdf_path, remembered)
 
     return {"success": True, "message": "Annotation deleted"}

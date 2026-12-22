@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import pytest
 from aems_pdf_annotator import (
@@ -95,11 +96,20 @@ class Agent:
         self.storage = storage
         self.path = storage / "a1" / "s1" / "submission_annotated.pdf"
 
-    def start(self, *comments: Dict[str, Any], width: float = 612, language: str = "sv") -> None:
+    def start(
+        self,
+        *comments: Dict[str, Any],
+        width: float = 612,
+        rotation: int = 0,
+        crop: Tuple[float, float, float, float] = (0, 0, 612, 792),
+    ) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with fitz.open() as doc:
-            doc.new_page(width=width, height=792)
-            doc.new_page(width=width, height=792)
+            for _ in range(2):
+                page = doc.new_page(width=width, height=792)
+                if width == 612:
+                    page.set_cropbox(fitz.Rect(*crop))
+                page.set_rotation(rotation)
             doc.save(str(self.path))
         with PDFAnnotator(self.path) as annotator:
             for comment in comments:
@@ -114,7 +124,7 @@ class Agent:
             annotator.save()
         results = self.storage / "_data" / "a1" / "results" / "s1.json"
         results.parent.mkdir(parents=True, exist_ok=True)
-        results.write_text(json.dumps({"annotation_language": language}), encoding="utf-8")
+        results.write_text(json.dumps({"annotation_language": "sv"}), encoding="utf-8")
 
     def restart(self) -> None:
         """The agent forgets everything it only kept in memory."""
@@ -142,11 +152,14 @@ class Agent:
         edited: Dict[str, Any] = self._request("PUT", f"/{entry['id']}", body)["annotation"]
         return edited
 
-    def stored(self) -> List[Dict[str, str]]:
-        """The PDF keys of every comment."""
+    def stored(self) -> List[Dict[str, Any]]:
+        """The PDF keys of every comment, and its picture."""
         with fitz.open(str(self.path)) as doc:
             return [
-                {key: doc.xref_get_key(annot.xref, key)[1] for key in KEYS}
+                {
+                    **{key: doc.xref_get_key(annot.xref, key)[1] for key in KEYS},
+                    "picture": sha256(annot.get_pixmap(dpi=144).samples).hexdigest(),
+                }
                 for page in doc
                 for annot in page.annots()
             ]
@@ -162,8 +175,9 @@ def agent(agent_config_dir: Path, auth_headers: Dict[str, str], tmp_storage_path
     return Agent(new_client, auth_headers, tmp_storage_path)
 
 
-def _pdf_rect(rect: List[float]) -> List[float]:
-    return [rect[0], 792 - rect[3], rect[2], 792 - rect[1]]
+def _pdf_rect(rect: List[float], crop_left: float = 0, crop_top: float = 0) -> List[float]:
+    left, top = crop_left, 792 - crop_top
+    return [left + rect[0], top - rect[3], left + rect[2], top - rect[1]]
 
 
 def undo_delete_markup(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -185,12 +199,14 @@ def undo_delete_markup(entry: Dict[str, Any]) -> Dict[str, Any]:
     return body
 
 
-def undo_delete(entry: Dict[str, Any], *, knows_verdicts: bool = True) -> Dict[str, Any]:
+def undo_delete(
+    entry: Dict[str, Any], *, knows_verdicts: bool = True, crop: Tuple[float, float] = (0, 0)
+) -> Dict[str, Any]:
     """The page's create request for a comment it deleted; older pages send no verdict fields."""
     body: Dict[str, Any] = {
         "content": entry["content"],
         "type": entry["type"],
-        "rect": _pdf_rect(entry["rect"]),
+        "rect": _pdf_rect(entry["rect"], *crop),
         "color": "amber" if entry["color"] == "yellow" else entry["color"],
         "page_index": entry["page_index"],
         "source": entry["source"],
@@ -198,7 +214,7 @@ def undo_delete(entry: Dict[str, Any], *, knows_verdicts: bool = True) -> Dict[s
     if entry["grader_name"]:
         body["author_name"] = entry["grader_name"]
     if entry["type"] == "Highlight":
-        body["quads"] = [_pdf_rect(quad) for quad in entry["quads"]]
+        body["quads"] = [_pdf_rect(quad, *crop) for quad in entry["quads"]]
         body.update({key: entry.get(key) for key in ("anchor_text", "check_id", "stable_id")})
     if entry["is_verdict"] and knows_verdicts:
         body.update(is_verdict=True, check_id=entry["check_id"])
@@ -237,6 +253,36 @@ def test_a_restored_comment_is_the_same_comment(agent: Agent, kind: str, width: 
     agent.create(undo_delete(entry))
 
     assert agent.stored() == before
+
+
+@pytest.mark.parametrize("crop", [(0, 0, 612, 792), (20, 30, 560, 700)], ids=["whole", "cropped"])
+@pytest.mark.parametrize("rotation", [90, 180, 270])
+@pytest.mark.parametrize("kind", ["verdict", "highlight"])
+def test_a_comment_on_a_turned_scan_comes_back_in_its_place(
+    agent: Agent, kind: str, rotation: int, crop: Tuple[float, float, float, float]
+) -> None:
+    agent.start(KINDS[kind], rotation=rotation, crop=crop)
+    before = agent.stored()
+    (entry,) = agent.listed()
+    agent.delete(entry)
+
+    agent.create(undo_delete(entry, crop=crop[:2]))
+
+    assert agent.stored() == before
+
+
+def test_after_a_restart_lines_that_cannot_be_placed_are_refused(agent: Agent) -> None:
+    crop = (20.0, 30.0, 560.0, 700.0)
+    agent.start(HIGHLIGHT, rotation=90, crop=crop)
+    (entry,) = agent.listed()
+    agent.delete(entry)
+    agent.restart()
+
+    body = undo_delete(entry, crop=crop[:2])
+    response = agent.client.post("/annotations/a1/s1", json=body, headers=agent.headers)
+
+    assert response.status_code == 400
+    assert agent.stored() == []
 
 
 def test_an_edited_ai_comment_comes_back_as_the_teachers_edit(agent: Agent) -> None:
@@ -334,6 +380,20 @@ def test_two_comments_with_the_same_text_come_back_as_themselves(agent: Agent) -
     assert agent.create(undo_delete(second))["check_id"] == "Q2-01"
 
 
+def test_the_teacher_can_write_between_the_delete_and_the_undo(agent: Agent) -> None:
+    """The new note takes the free PDF name of the deleted one; both must stay unique."""
+    agent.start(VERDICT)
+    (verdict,) = agent.listed()
+    agent.delete(verdict)
+    agent.create({"page_index": 0, "content": "Se nästa sida", "type": "text"})
+
+    restored = agent.create(undo_delete(verdict))
+
+    assert (restored["stable_id"], restored["task_id"]) == (verdict["stable_id"], "Q1")
+    note, back = agent.stored()
+    assert note["NM"] != back["NM"]
+
+
 # --- a new comment is never taken for a deleted one -------------------------
 
 
@@ -429,12 +489,15 @@ def test_a_highlight_can_be_created_from_its_lines_alone(agent: Agent) -> None:
         {"check_id": "Q" * 501},
         {"quads": []},
         {"quads": [[1, 2, 3]]},
+        {"quads": [[1, 2, 3, "x"]]},
+        {"quads": [[1, 2, 3, "nan"]]},
         {"anchor_text": 7},
         {"type": "text", "quads": [[60, 600, 90, 610]]},
         {"type": "text", "anchor_text": "ord"},
     ],
-    ids=["number", "separator", "long", "no-lines", "short-line", "words", "note", "note-words"],
-)
+    ids=["number", "separator", "long", "no-lines", "short-line", "text-in-line", "nan-in-line"]
+    + ["words", "note", "note-words"],
+)  # fmt: skip
 def test_a_malformed_link_or_anchor_is_refused(agent: Agent, field: Dict[str, Any]) -> None:
     agent.start(VERDICT)
     before = agent.stored()
@@ -442,3 +505,24 @@ def test_a_malformed_link_or_anchor_is_refused(agent: Agent, field: Dict[str, An
     response = agent.client.post("/annotations/a1/s1", json=body, headers=agent.headers)
     assert response.status_code == 400
     assert agent.stored() == before
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        {"drawing_style": "brush"},
+        {"points": [[60, 600]]},
+        {"stroke_width": 0},
+        {"stroke_opacity": 1.5},
+        {"type": "stroke", "drawing_style": None},
+        {"type": "textbox"},
+    ],
+    ids=["style", "one-point", "width", "opacity", "stroke-after-a-restart", "box-without-place"],
+)
+def test_a_malformed_drawing_or_box_is_refused(agent: Agent, field: Dict[str, Any]) -> None:
+    agent.start()
+    points = [[60, 600], [90, 610]]
+    body = {"page_index": 0, "type": "drawing", "drawing_style": "pen", "points": points, **field}
+    response = agent.client.post("/annotations/a1/s1", json=body, headers=agent.headers)
+    assert response.status_code == 400
+    assert agent.stored() == []

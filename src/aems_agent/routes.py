@@ -1673,7 +1673,10 @@ async def create_annotation(
     payload = await _read_json_body(request)
     try:
         return annotation_crud.add_annotation(
-            pdf_path, payload, language=_feedback_language(storage_path, aid, sid)
+            pdf_path,
+            payload,
+            language=_feedback_language(storage_path, aid, sid),
+            deleted=request.app.state.deleted_annotations,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -1725,7 +1728,9 @@ async def delete_annotation_route(
     if not pdf_path.exists():
         raise HTTPException(status_code=404, detail="Annotated PDF not found")
     try:
-        return annotation_crud.delete_annotation(pdf_path, annot_id)
+        return annotation_crud.delete_annotation(
+            pdf_path, annot_id, deleted=request.app.state.deleted_annotations
+        )
     except FileNotFoundError:
         raise HTTPException(status_code=404, detail="Annotation not found")
 
