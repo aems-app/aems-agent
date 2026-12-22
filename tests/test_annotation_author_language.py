@@ -44,10 +44,12 @@ def _pdf(
     path: Path,
     author: Optional[str] = None,
     source: Optional[AnnotationSource] = None,
+    kind: AnnotationType = AnnotationType.TEXT,
 ) -> Path:
-    """A one-page PDF, with one comment by ``author`` when a ``source`` is given."""
+    """A two-page PDF, with one comment by ``author`` when a ``source`` is given."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with fitz.open() as doc:
+        doc.new_page(width=612, height=792)
         doc.new_page(width=612, height=792)
         doc.save(str(path))
     if source is not None:
@@ -56,7 +58,7 @@ def _pdf(
                 PDFAnnotation(
                     page_index=0,
                     bbox=BBox(x0=50, y0=100, x1=70, y1=120),
-                    kind=AnnotationType.TEXT,
+                    kind=kind,
                     color=AnnotationColor.GREEN,
                     comment="Ursprunglig",
                     source=source,
@@ -139,10 +141,76 @@ def test_editing_a_teacher_comment(
     assert _edit(path, language) == [expected]
 
 
-def test_editing_an_unsigned_ai_comment_never_signs_it_in_english(tmp_path: Path) -> None:
-    """The writer signs AI-created markers "AEMS" (older pins: with the given name)."""
+# --- an AI comment the teacher edits ----------------------------------------
+#
+# Defect class: the student reads the teacher's words under the AI's signature. AEMS signs an
+# edited AI comment with the teacher's label (``edited_annotation_author.py`` on the server), but
+# "Save PDF" downloads the agent's file, where the comment was still signed "AEMS".
+
+
+@pytest.mark.parametrize("language", sorted(LABELS))
+def test_an_edited_ai_comment_is_signed_by_the_teacher(tmp_path: Path, language: str) -> None:
     path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
-    assert _edit(path, "sv", source="HUMAN")[0] in {"AEMS", "Lärare"}
+    assert _authors(path) == ["AEMS"]
+    assert _edit(path, language, source="HUMAN") == [LABELS[language]]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"content": "Redigerad"},
+        {"color": "red"},
+        {"rect": [200, 600, 220, 620]},
+        {"rect": [200, 600, 220, 620], "page_index": 1},
+        {"source": "HUMAN"},
+    ],
+    ids=["text", "colour", "move", "move-to-another-page", "ownership"],
+)
+def test_every_change_of_an_ai_comment_signs_it(tmp_path: Path, change: Dict[str, Any]) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
+    annotation_id = list_annotations(path)["annotations"]["0"][0]["id"]
+    result = update_annotation(path, annotation_id, change, language="sv")
+    assert _authors(path) == ["Lärare"]
+    assert result["annotation"]["grader_name"] == "Lärare"
+
+
+def test_changing_the_lines_of_an_ai_highlight_signs_it(tmp_path: Path) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI, AnnotationType.HIGHLIGHT)
+    lines = {"quads": [[50, 672, 90, 692], [50, 650, 70, 670]], "anchor_text": "två rader"}
+    assert _edit(path, "sv", **lines) == ["Lärare"]
+
+
+def test_an_ai_text_that_is_put_back_is_signed_aems_again(tmp_path: Path) -> None:
+    """Undo of the edit, then redo."""
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
+    assert _edit(path, "sv", source="HUMAN") == ["Lärare"]
+    assert _edit(path, "sv", content="Ursprunglig", source="AI") == ["AEMS"]
+    assert _edit(path, "sv", source="HUMAN") == ["Lärare"]
+
+
+def test_an_ai_comment_that_did_not_change_stays_aems(tmp_path: Path) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
+    assert _edit(path, "sv", content="Ursprunglig", is_verdict=True) == ["AEMS"]
+
+
+@pytest.mark.parametrize("language", [None, "auto", "fi"])
+def test_an_edited_ai_comment_stays_aems_when_the_language_is_unknown(
+    tmp_path: Path, language: Optional[str]
+) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
+    assert _edit(path, language, source="HUMAN") == ["AEMS"]
+
+
+def test_an_edit_by_an_earlier_agent_is_signed_at_the_next_edit(tmp_path: Path) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
+    assert _edit(path, None, source="HUMAN") == ["AEMS"]  # what 0.5.3 left
+    assert _edit(path, "sv", content="Redigerad igen") == ["Lärare"]
+
+
+def test_a_name_on_an_edited_ai_comment_is_kept(tmp_path: Path) -> None:
+    path = _pdf(tmp_path / "a.pdf", None, AnnotationSource.AI)
+    assert _edit(path, "sv", source="HUMAN", grader_name="Anna Berg") == ["Anna Berg"]
+    assert _edit(path, "sv", content="Redigerad igen") == ["Anna Berg"]
 
 
 # --- through the routes: the language comes from the stored results ---------
