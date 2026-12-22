@@ -2,7 +2,22 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
-## 0.5.2 — unreleased (prepared 2026-12-17)
+## 0.5.3 — 2026-12-21
+
+No API-contract change: `api_version` stays `1.0.0`.
+
+### Fixed — teacher comments are signed in the exam's language
+
+- **A comment the teacher adds or edits is no longer signed "Teacher" on a
+  non-English exam.** The student sees this name in the PDF. The agent now signs
+  with the neutral label in the feedback language recorded with the grading
+  result ("Lärare" for Swedish), and leaves the comment unsigned when no
+  supported language is recorded. Editing a comment an earlier agent signed
+  "Teacher" corrects it; a real name is kept.
+- **Undoing a delete keeps the comment's author.** The restored comment used to be
+  signed with the neutral label even when it carried a name.
+
+## 0.5.2 — 2026-12-17
 
 Reliability release for the local relay (offline/Desktop Agent grading). No
 API-contract change: `api_version` stays `1.0.0`, so every AEMS web build that
