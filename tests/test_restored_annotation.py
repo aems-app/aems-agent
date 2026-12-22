@@ -569,12 +569,21 @@ def test_a_malformed_link_or_anchor_is_refused(agent: Agent, field: Dict[str, An
     [
         {"drawing_style": "brush"},
         {"points": [[60, 600]]},
+        {"points": None},
         {"stroke_width": 0},
         {"stroke_opacity": 1.5},
         {"type": "stroke", "drawing_style": None},
         {"type": "textbox"},
     ],
-    ids=["style", "one-point", "width", "opacity", "stroke-after-a-restart", "box-without-place"],
+    ids=[
+        "style",
+        "one-point",
+        "no-points",
+        "width",
+        "opacity",
+        "stroke-after-a-restart",
+        "box-without-place",
+    ],
 )
 def test_a_malformed_drawing_or_box_is_refused(agent: Agent, field: Dict[str, Any]) -> None:
     agent.start()
