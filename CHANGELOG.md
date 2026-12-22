@@ -2,6 +2,27 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
+## 0.5.4 — unreleased
+
+No API-contract change: `api_version` stays `1.0.0`.
+
+### Fixed — undoing a delete brings back the same comment
+
+- **A restored verdict still belongs to its task.** It used to come back as a new
+  comment without its task, so after a change of its points one PDF could show two
+  different scores for the task. The task, verdict mark, first author, icon, dates,
+  colour, highlighted lines and words, and the comment's id now come back unchanged.
+  The agent remembers deleted comments until it is restarted; after a restart it
+  restores what the browser sends, which includes a verdict's task.
+- **A deleted pen stroke can be restored.** The agent used to refuse it.
+
+### Fixed — an AI comment the teacher changed is signed by the teacher
+
+- A verdict or note the teacher edited was still signed "AEMS" in the PDF that "Save
+  PDF" downloads. It now has the teacher label in the exam's language ("Lärare" for
+  Swedish), as on the server. When the AI's own text is restored, so is "AEMS".
+  Comments edited with an earlier agent are corrected at their next edit.
+
 ## 0.5.3 — 2026-12-21
 
 No API-contract change: `api_version` stays `1.0.0`.
