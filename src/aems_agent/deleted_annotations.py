@@ -77,9 +77,8 @@ class DeletedAnnotation:
     def give_back(self, annotator: Any, xref: int) -> None:
         """Make the new annotation ``xref`` of the same kind this comment again."""
         page = annotator.doc[self.entry["page_index"]]
-        if self.entry["type"] != "textbox":  # its look follows from its text, box and colour
-            self._write(annotator, xref, _LOOK)
-            page.load_annot(xref).update()
+        self._write(annotator, xref, _LOOK)
+        page.load_annot(xref).update()
         self._write(annotator, xref, _IDENTITY)
         if all(annot.info["id"] != self.values["NM"][1] for annot in page.annots()):
             self._write(annotator, xref, ("NM",))

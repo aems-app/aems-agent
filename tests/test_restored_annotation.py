@@ -113,14 +113,15 @@ class Agent:
             doc.save(str(self.path))
         with PDFAnnotator(self.path) as annotator:
             for comment in comments:
+                direction = {"textbox_rotation": comment.get("textbox_rotation", 0)}
                 fields = {
                     "page_index": 0,
                     "bbox": BBox(x0=60, y0=100, x1=300, y1=126),
                     "created_at": GRADED_AT,
                     "source": AnnotationSource.AI,
-                    **comment,
+                    **{key: comment[key] for key in comment if key not in direction},
                 }
-                assert annotator.add_annotation(PDFAnnotation(**fields))
+                assert annotator.add_annotation(PDFAnnotation(**fields), **direction)
             annotator.save()
         results = self.storage / "_data" / "a1" / "results" / "s1.json"
         results.parent.mkdir(parents=True, exist_ok=True)
@@ -356,6 +357,21 @@ def test_a_restored_markup_is_the_same_markup(agent: Agent, markup: Dict[str, An
     assert agent.stored() == before
 
 
+@pytest.mark.parametrize("direction", [0, 90], ids=["as-the-page", "upright"])
+@pytest.mark.parametrize("text", ["Se nästa sida", "Q1 (5 p)\n" + "Bra resonemang. " * 20])
+def test_a_text_box_on_a_turned_scan_keeps_its_direction(
+    agent: Agent, direction: int, text: str
+) -> None:
+    agent.start({**TEACHER, **TEXTBOX, "comment": text, "textbox_rotation": direction}, rotation=90)
+    before = agent.stored()
+    (entry,) = agent.listed()
+    agent.delete(entry)
+
+    agent.create(undo_delete_markup(entry))
+
+    assert agent.stored() == before
+
+
 def test_a_deleted_comment_can_be_undone_and_redone_again(agent: Agent) -> None:
     agent.start(VERDICT)
     before = agent.stored()
@@ -400,12 +416,14 @@ def test_two_comments_in_one_place_come_back_last_deleted_first(agent: Agent) ->
         {**note, "check_id": "Q1-01", "bbox": BBox(x0=60, y0=100, x1=80, y1=120)},
         {**note, "check_id": "Q2-01", "bbox": BBox(x0=60, y0=103, x1=80, y1=123)},
     )
+    before = agent.stored()
     first, second = agent.listed()
     agent.delete(first)
     agent.delete(second)
 
     assert agent.create(undo_delete(second))["check_id"] == "Q2-01"
     assert agent.create(undo_delete(first))["check_id"] == "Q1-01"
+    assert agent.stored() == before[::-1]
 
 
 def test_two_strokes_come_back_as_themselves(agent: Agent) -> None:

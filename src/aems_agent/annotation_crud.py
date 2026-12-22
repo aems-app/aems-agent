@@ -721,9 +721,11 @@ def add_annotation(
                 anchor_text=anchor_text,
             )
 
+            # A new text box is upright on a turned page; a restored one keeps its direction.
+            direction = page.rotation if restored is None else restored.entry.get("rotation")
             rotation_options = (
-                {"textbox_rotation": page.rotation}
-                if annotation.kind == AnnotationType.TEXTBOX and page.rotation
+                {"textbox_rotation": direction}
+                if annotation.kind == AnnotationType.TEXTBOX and direction
                 else {}
             )
             if not annotator.add_annotation(annotation, **rotation_options):
