@@ -23,24 +23,24 @@ def integrity_cases() -> tuple[tuple[str, bytes, str | None], ...]:
         doc.xref_set_key(resources, "XObject", f"{objects} 0 R")
         missing_indirect_xobject = doc.tobytes()
 
-    before_xref = healthy[:healthy.rindex(b"\nxref\n")]
+    before_xref = healthy[: healthy.rindex(b"\nxref\n")]
     return (
         ("healthy", healthy, None),
         ("repaired", before_xref, None),
-        ("unfinished-object", before_xref[:before_xref.rindex(b"endobj")], "cut_off"),
+        ("unfinished-object", before_xref[: before_xref.rindex(b"endobj")], "cut_off"),
         (
             "lost-second-page-content",
-            missing_contents[:missing_contents.rindex(b"\nxref\n")],
+            missing_contents[: missing_contents.rindex(b"\nxref\n")],
             "cut_off",
         ),
         (
             "lost-second-page-xobject",
-            missing_xobject[:missing_xobject.rindex(b"\nxref\n")],
+            missing_xobject[: missing_xobject.rindex(b"\nxref\n")],
             "cut_off",
         ),
         (
             "lost-indirect-xobject",
-            missing_indirect_xobject[:missing_indirect_xobject.rindex(b"\nxref\n")],
+            missing_indirect_xobject[: missing_indirect_xobject.rindex(b"\nxref\n")],
             "cut_off",
         ),
         ("garbage", b"no PDF here", "unreadable"),

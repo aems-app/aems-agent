@@ -19,7 +19,9 @@ from tests.pdf_integrity_cases import integrity_cases
     [pytest.param(content, expected, id=name) for name, content, expected in integrity_cases()],
 )
 def test_classifies_snapshot_before_page_limit(
-    tmp_path: Path, content: bytes, expected: str | None,
+    tmp_path: Path,
+    content: bytes,
+    expected: str | None,
 ) -> None:
     """A missing page beyond the render limit must still hold the submission."""
     path = tmp_path / "answer.pdf"
@@ -32,7 +34,8 @@ def test_classifies_snapshot_before_page_limit(
 
 
 def test_renders_the_snapshot_even_if_path_is_replaced(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A file replacement after the read must neither change the render nor its digest."""
     content = integrity_cases()[0][1]
@@ -75,7 +78,8 @@ def test_cache_misses_for_replacement_with_same_size_and_mtime(tmp_path: Path) -
 
 
 def test_read_failure_reports_unreadable_without_digest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A present file whose bytes cannot be read has no digest to report."""
     path = tmp_path / "answer.pdf"

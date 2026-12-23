@@ -11,7 +11,9 @@ PdfIntegrity = Literal["cut_off", "unreadable", "password"]
 
 
 def document_integrity(
-    document: fitz.Document, suffix: str, content: bytes,
+    document: fitz.Document,
+    suffix: str,
+    content: bytes,
 ) -> PdfIntegrity | None:
     """Return a hold code for a document opened from the supplied bytes."""
     if document.needs_pass:

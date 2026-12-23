@@ -137,7 +137,9 @@ def get_cache_path(
 
 
 def _held_bundle(
-    strategy: str, reason: PdfIntegrity, digest: str | None = None,
+    strategy: str,
+    reason: PdfIntegrity,
+    digest: str | None = None,
 ) -> Dict[str, Any]:
     bundle: Dict[str, Any] = {
         "bundle_version": 1,
