@@ -26,6 +26,7 @@ The agent still uses API version `1.0.0` and grading bundle version `1`.
   the verdict star landed in the wrong place or outside the page. They now land
   where AEMS put them.
 - A comment moved on a turned page keeps its size.
+- A highlight on such a page is one band along the line.
 
 ### Fixed — undoing a delete brings back the same comment
 
