@@ -20,6 +20,13 @@ The agent still uses API version `1.0.0` and grading bundle version `1`.
   0.5.3 installer was built with PyMuPDF 2.3, where this happens. An icon now has one
   size per page, and an icon that has already grown returns to it at the next save.
 
+### Fixed — turned pages
+
+- On a page the scanner had turned by 90, 180 or 270 degrees, AEMS's comments and
+  the verdict star landed in the wrong place or outside the page. They now land
+  where AEMS put them.
+- A comment moved on a turned page keeps its size.
+
 ### Fixed — undoing a delete brings back the same comment
 
 - **A restored verdict still belongs to its task.** It used to come back as a new

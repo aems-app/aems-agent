@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 from aems_pdf_annotator import PDFAnnotator
+from aems_pdf_annotator.annotation_geometry import to_pdf_space
 from aems_pdf_annotator.contract import (
     CURRENT_CONTRACT_VERSION,
     payload_to_annotations,
@@ -72,15 +73,26 @@ def generate_annotated_pdf(
     from aems_pdf_annotator._fitz import fitz
 
     page_dimensions: List[Tuple[float, float]] = []
+    turns: List[Tuple[int, Any]] = []
     with fitz.open(str(pdf_path)) as doc:
         for page in doc:
             page_dimensions.append((page.rect.width, page.rect.height))
+            turns.append((page.rotation, page.derotation_matrix))
 
     annotations = payload_to_annotations(
         results,
         page_dimensions,
         grader_name=grader_name,
     )
+    if results.get("rendered_annotations") is None:
+        # Feedback items name a place on the page as shown; rendered annotations
+        # are already in the PDF's own axes.
+        for annotation in annotations:
+            to_pdf_space(
+                annotation,
+                *page_dimensions[annotation.page_index],
+                *turns[annotation.page_index],
+            )
 
     # Apply annotations to PDF
     with PDFAnnotator(pdf_path) as annotator:
