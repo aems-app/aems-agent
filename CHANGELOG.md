@@ -2,6 +2,51 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
+## 0.5.4 — 2026-12-23
+
+The agent still uses API version `1.0.0` and grading bundle version `1`.
+
+### Fixed — damaged submission PDFs
+
+- The agent tells AEMS when a PDF is cut off, unreadable, or password-protected
+  so AEMS can hold the submission and tell the teacher how to replace the file.
+  PDFs that MuPDF repairs without loss can still be graded.
+- Grading bundles include the SHA-256 of the source bytes whenever the agent can
+  read them. Cached pages are reused only for the same source and render settings.
+
+### Fixed — icons no longer grow
+
+- On wide pages (phone photos, A3) every save enlarged all icons in the PDF again. The
+  0.5.3 installer was built with PyMuPDF 2.3, where this happens. An icon now has one
+  size per page, and an icon that has already grown returns to it at the next save.
+
+### Fixed — turned pages
+
+- On a page the scanner had turned by 90, 180 or 270 degrees, AEMS's comments and
+  the verdict star landed in the wrong place or outside the page. They now land
+  where AEMS put them.
+- A comment moved on a turned page keeps its size.
+- A highlight on such a page is one band along the line.
+
+### Fixed — undoing a delete brings back the same comment
+
+- **A restored verdict still belongs to its task.** It used to come back as a new
+  comment without its task, so after a change of its points one PDF could show two
+  different scores for the task. The task, verdict mark, first author, icon, dates,
+  colour, highlighted lines and words, and the comment's id now come back unchanged.
+  The agent remembers deleted comments until it is restarted; after a restart it
+  restores what the browser sends, which includes a verdict's task.
+- **A deleted pen stroke can be restored.** The agent used to refuse it.
+- **A restored text box keeps its direction and font size on a rotated scan.**
+- A regression test covers rejection of pen strokes without points.
+
+### Fixed — an AI comment the teacher changed is signed by the teacher
+
+- A verdict or note the teacher edited was still signed "AEMS" in the PDF that "Save
+  PDF" downloads. It now has the teacher label in the exam's language ("Lärare" for
+  Swedish), as on the server. When the AI's own text is restored, so is "AEMS".
+  Comments edited with an earlier agent are corrected at their next edit.
+
 ## 0.5.3 — 2026-12-21
 
 No API-contract change: `api_version` stays `1.0.0`.

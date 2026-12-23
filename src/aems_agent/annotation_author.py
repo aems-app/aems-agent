@@ -6,12 +6,22 @@ The student sees a PDF annotation's author in the viewer's popup, so it must not
 be English on a non-English exam. The agent has no teacher name of its own; it
 signs with a neutral label in the language recorded in the stored results JSON.
 When no supported language is recorded the comment stays unsigned: no guess.
+
+An AI comment is signed "AEMS" until the teacher changes it. Then it is the teacher's, as AEMS
+signs it on the server (``edited_annotation_author.py`` there); when the AI's text returns, so
+does "AEMS".
 """
 
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
+
+from aems_pdf_annotator.core import (
+    AI_MARKER_AUTHOR,
+    _decode_subject_metadata,
+    _normalize_pdf_author_name,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +43,28 @@ def resolve_annotation_author(name: Optional[str], language: Optional[str]) -> O
     """``name``, or the neutral label in ``language`` when there is no name.
 
     "Teacher" counts as no name once the language is known: earlier agents signed
-    every comment with it. ``None`` when there is neither a name nor a supported
-    language.
+    every comment with it. So does "AEMS", which is never a teacher's name. ``None`` when
+    there is neither a name nor a supported language.
     """
     name = (name or "").strip()
     label = AUTHOR_LABELS.get((language or "").strip().lower().replace("_", "-").split("-")[0])
-    if label and name in ("", ENGLISH_LABEL):
+    if label and name in ("", ENGLISH_LABEL, AI_MARKER_AUTHOR):
         return label
     return name or None
+
+
+def sign_changed_comment(annotator: Any, page_index: int, xref: int, author: Optional[str]) -> None:
+    """Sign the stored comment ``xref`` with its resolved ``author``, an AI comment with "AEMS".
+
+    The annotator package itself keeps "AEMS" on every comment the AI created, so this runs
+    after its write. Without an ``author`` the signature stays as it is.
+    """
+    page = annotator.doc[page_index]  # an annotation is only usable while its page is held
+    annotation = page.load_annot(xref)
+    if _decode_subject_metadata(annotation.info["subject"])["source"] == "AI":
+        author = AI_MARKER_AUTHOR
+    if author:
+        annotation.set_info(title=_normalize_pdf_author_name(author))
 
 
 def stored_feedback_language(results_path: Path) -> Optional[str]:

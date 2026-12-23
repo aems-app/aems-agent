@@ -161,3 +161,12 @@ SignPath setup.
 ## Maintainers
 
 - Windows release signing setup: [docs/windows-code-signing.md](docs/windows-code-signing.md)
+
+The AEMS server's `src/aems/pdf/integrity.py` defines the PDF integrity rules.
+When those rules change, update `src/aems_agent/pdf_integrity.py` in the same
+release cycle. Use the generated cases in `tests/pdf_integrity_cases.py` on both
+sides with the supported PyMuPDF versions. Compare the Agent's bundle codes with
+the server's verdicts from opening the same bytes via `refuse_broken_bundle`
+(supply the SHA-256 and a matching local copy). Add any new case to that corpus
+before changing either implementation. The Agent reports codes and AEMS owns
+the teacher-facing wording.

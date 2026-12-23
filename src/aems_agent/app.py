@@ -37,6 +37,7 @@ from .config import (
     load_config,
 )
 from .crypto import ensure_keypair
+from .deleted_annotations import DeletedAnnotations
 from .routes import router, set_agent_globals
 
 logger = logging.getLogger(__name__)
@@ -268,6 +269,7 @@ def create_app(
         version=AGENT_VERSION,
     )
     app.state.config_load_error = config_error.reason if config_error is not None else None
+    app.state.deleted_annotations = DeletedAnnotations()
 
     # Global exception handler for structured JSON errors
     @app.exception_handler(Exception)

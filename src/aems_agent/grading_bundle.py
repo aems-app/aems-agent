@@ -19,6 +19,8 @@ from typing import Any, Dict, List, Optional
 import fitz  # PyMuPDF
 from PIL import Image
 
+from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
+
 logger = logging.getLogger(__name__)
 
 # Minimum text length per page to consider "has substantial text"
@@ -112,13 +114,14 @@ def get_cache_key(
     strategy: str,
     dpi: int,
     max_pages: Optional[int],
+    *,
+    source_pdf_sha256: str | None = None,
 ) -> str:
-    """Build a cache key from PDF identity + request parameters."""
-    stat = pdf_path.stat()
-    identity = f"{stat.st_mtime_ns}:{stat.st_size}"
+    """Build a cache key from source bytes, suffix and request parameters."""
+    digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
     params = f"{strategy}:{dpi}:{max_pages}"
-    raw = f"{identity}|{params}"
-    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+    raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def get_cache_path(
@@ -131,6 +134,22 @@ def get_cache_path(
     """Build the filesystem path for a cached bundle."""
     filename = f"{strategy}_{dpi}_{max_pages}_{cache_key}.json"
     return cache_dir / filename
+
+
+def _held_bundle(
+    strategy: str,
+    reason: PdfIntegrity,
+    digest: str | None = None,
+) -> Dict[str, Any]:
+    bundle: Dict[str, Any] = {
+        "bundle_version": 1,
+        "strategy": strategy,
+        "pages": [],
+        "source_pdf_integrity": reason,
+    }
+    if digest is not None:
+        bundle["source_pdf_sha256"] = digest
+    return bundle
 
 
 def generate_bundle(
@@ -157,21 +176,39 @@ def generate_bundle(
     Raises:
         FileNotFoundError: If pdf_path does not exist.
     """
-    if not pdf_path.exists():
-        raise FileNotFoundError(f"PDF not found: {pdf_path}")
-
-    # Check cache
-    if cache_dir and not force_refresh:
-        cache_key = get_cache_key(pdf_path, strategy, dpi, max_pages)
-        cached_path = get_cache_path(cache_dir, cache_key, strategy, dpi, max_pages)
-        if cached_path.exists():
-            try:
-                return json.loads(cached_path.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
-            except (json.JSONDecodeError, OSError):
-                pass  # Cache corrupted, regenerate
-
-    doc = fitz.open(str(pdf_path))
     try:
+        content = pdf_path.read_bytes()
+    except FileNotFoundError:
+        raise
+    except OSError:
+        return _held_bundle(strategy, "unreadable")
+    digest = hashlib.sha256(content).hexdigest()
+
+    cached_path = None
+    if cache_dir:
+        cache_key = get_cache_key(pdf_path, strategy, dpi, max_pages, source_pdf_sha256=digest)
+        cached_path = get_cache_path(cache_dir, cache_key, strategy, dpi, max_pages)
+
+    if cached_path is not None and not force_refresh:
+        try:
+            cached = json.loads(cached_path.read_text(encoding="utf-8"))
+            if isinstance(cached, dict) and cached.get("source_pdf_sha256") == digest:
+                return cached
+        except (ValueError, OSError):
+            pass  # Cache missing or corrupted, regenerate.
+
+    try:
+        doc = fitz.open(stream=content)
+    except Exception:  # MuPDF uses several exception families for open errors.
+        return _held_bundle(strategy, "unreadable", digest)
+    try:
+        try:
+            reason = document_integrity(doc, pdf_path.suffix, content)
+        except Exception:  # Match the server's fallback when inspection fails.
+            reason = "unreadable"
+        if reason is not None:
+            return _held_bundle(strategy, reason, digest)
+
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
@@ -306,6 +343,7 @@ def generate_bundle(
             "bundle_version": 1,
             "strategy": strategy,
             "pages": pages,
+            "source_pdf_sha256": digest,
             "metadata": {
                 "page_count": pages_to_process,
                 "total_pages": total_pages,
@@ -324,9 +362,7 @@ def generate_bundle(
         doc.close()
 
     # Write to cache
-    if cache_dir:
-        cache_key = get_cache_key(pdf_path, strategy, dpi, max_pages)
-        cached_path = get_cache_path(cache_dir, cache_key, strategy, dpi, max_pages)
+    if cached_path is not None:
         try:
             cached_path.parent.mkdir(parents=True, exist_ok=True)
             cached_path.write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")

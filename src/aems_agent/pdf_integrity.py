@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+"""Classify an opened PDF using the same rules as AEMS's pdf/integrity.py."""
+
+import re
+from typing import Literal
+
+import fitz
+
+PdfIntegrity = Literal["cut_off", "unreadable", "password"]
+
+
+def document_integrity(
+    document: fitz.Document,
+    suffix: str,
+    content: bytes,
+) -> PdfIntegrity | None:
+    """Return a hold code for a document opened from the supplied bytes."""
+    if document.needs_pass:
+        return "password"
+    # MuPDF opens a saved login page as a document of one page. A photo is fine.
+    if (suffix.lower() == ".pdf" and document.is_reflowable) or not document.page_count:
+        return "unreadable"
+    if not document.is_repaired:
+        return None
+    return None if _pages_are_there(document) and _last_object_is_finished(content) else "cut_off"
+
+
+def _pages_are_there(document: fitz.Document) -> bool:
+    """Whether every page renders, with the text and the images it refers to."""
+    try:
+        for page in document:
+            page.get_pixmap(dpi=18)
+            parts = [*page.get_contents(), *_drawn_objects(document, page)]
+            if not all(document.xref_is_stream(part) for part in parts):
+                return False
+    except Exception:
+        return False
+    return True
+
+
+def _drawn_objects(document: fitz.Document, page: fitz.Page) -> list[int]:
+    """The images and forms a page refers to; ``get_images`` leaves out the missing ones."""
+    kind, value = document.xref_get_key(page.xref, "Resources/XObject")
+    if kind == "xref":
+        value = document.xref_object(int(value.split()[0]))
+    return [int(number) for number in re.findall(r"(\d+) \d+ R", value)]
+
+
+def _last_object_is_finished(content: bytes) -> bool:
+    begun = [match.start() for match in re.finditer(rb"\d\s+\d+\s+obj\b", content)]
+    return not begun or begun[-1] <= content.rfind(b"endobj")
