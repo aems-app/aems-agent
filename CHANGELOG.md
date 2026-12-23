@@ -14,6 +14,12 @@ The agent still uses API version `1.0.0` and grading bundle version `1`.
 - Grading bundles include the SHA-256 of the source bytes whenever the agent can
   read them. Cached pages are reused only for the same source and render settings.
 
+### Fixed — icons no longer grow
+
+- On wide pages (phone photos, A3) every save enlarged all icons in the PDF again. The
+  0.5.3 installer was built with PyMuPDF 2.3, where this happens. An icon now has one
+  size per page, and an icon that has already grown returns to it at the next save.
+
 ### Fixed — undoing a delete brings back the same comment
 
 - **A restored verdict still belongs to its task.** It used to come back as a new

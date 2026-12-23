@@ -45,7 +45,7 @@ dependencies = [
     # "AEMS", recorded marker provenance, embedded DejaVu Sans in textboxes), so
     # offline-graded PDFs match server-path PDFs. Repoint to PyPI once a
     # quads-capable release is published there.
-    "aems-pdf-annotator @ git+https://github.com/aems-app/aems-pdf-annotator.git@0e4f369059350f49ad54c2ce7f9061501ef776f1",
+    "aems-pdf-annotator @ git+https://github.com/aems-app/aems-pdf-annotator.git@deac85127edfb0777cc42aa32dd813db393f78d4",
     # Below 2: PyMuPDF 2 gives restored icons another size, and the tests ran on 1.27.
     "pymupdf>=1.25.0,<2",
     # pystray is required for the tray notification that surfaces the
