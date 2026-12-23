@@ -2,7 +2,7 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
-## 0.5.4 — unreleased
+## 0.5.4 — 2026-12-23
 
 The agent still uses API version `1.0.0` and grading bundle version `1`.
 
