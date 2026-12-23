@@ -84,9 +84,9 @@ def generate_annotated_pdf(
         page_dimensions,
         grader_name=grader_name,
     )
-    if results.get("rendered_annotations") is None:
-        # Feedback items name a place on the page as shown; rendered annotations
-        # are already in the PDF's own axes.
+    if results.get("rendered_annotations") is None or not results.get("annotated_pdf_path"):
+        # Places are on the page as shown. Only a server that painted its own PDF
+        # sends rendered annotations already moved to that PDF's axes.
         for annotation in annotations:
             to_pdf_space(
                 annotation,
