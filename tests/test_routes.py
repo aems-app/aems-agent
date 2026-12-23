@@ -2352,6 +2352,27 @@ class TestGradingBundleEndpoint:
         assert data["assignment_id"] == "a1"
         assert data["submission_id"] == "s1"
 
+    def test_damaged_pdf_reports_integrity_with_empty_pages(
+        self, agent_client: Any, tmp_storage_path: Path, auth_headers: dict
+    ) -> None:
+        """A damaged PDF is a normal bundle reply even when MuPDF cannot open it."""
+        from hashlib import sha256
+
+        _skip_if_no_fastapi()
+        path = tmp_storage_path / "a1" / "s1" / "submission.pdf"
+        path.parent.mkdir(parents=True)
+        content = b"not a PDF"
+        path.write_bytes(content)
+        resp = agent_client.post("/grading-bundle/a1/s1", json={}, headers=auth_headers)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["bundle_version"] == 1
+        assert data["assignment_id"] == "a1"
+        assert data["submission_id"] == "s1"
+        assert data["pages"] == []
+        assert data["source_pdf_sha256"] == sha256(content).hexdigest()
+        assert data["source_pdf_integrity"] == "unreadable"
+
     def test_404_missing_pdf(self, agent_client: Any, auth_headers: dict) -> None:
         _skip_if_no_fastapi()
         resp = agent_client.post(
