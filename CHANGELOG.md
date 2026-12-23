@@ -4,7 +4,15 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
 
 ## 0.5.4 — unreleased
 
-No API-contract change: `api_version` stays `1.0.0`.
+The agent still uses API version `1.0.0` and grading bundle version `1`.
+
+### Fixed — damaged submission PDFs
+
+- The agent tells AEMS when a PDF is cut off, unreadable, or password-protected
+  so AEMS can hold the submission and tell the teacher how to replace the file.
+  PDFs that MuPDF repairs without loss can still be graded.
+- Grading bundles include the SHA-256 of the source bytes whenever the agent can
+  read them. Cached pages are reused only for the same source and render settings.
 
 ### Fixed — undoing a delete brings back the same comment
 
@@ -15,6 +23,8 @@ No API-contract change: `api_version` stays `1.0.0`.
   The agent remembers deleted comments until it is restarted; after a restart it
   restores what the browser sends, which includes a verdict's task.
 - **A deleted pen stroke can be restored.** The agent used to refuse it.
+- **A restored text box keeps its direction and font size on a rotated scan.**
+- A regression test covers rejection of pen strokes without points.
 
 ### Fixed — an AI comment the teacher changed is signed by the teacher
 
