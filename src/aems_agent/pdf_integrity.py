@@ -21,6 +21,10 @@ def document_integrity(
     # MuPDF opens a saved login page as a document of one page. A photo is fine.
     if (suffix.lower() == ".pdf" and document.is_reflowable) or not document.page_count:
         return "unreadable"
+    if not document.is_pdf:
+        return None
+    if _last_update_is_cut_off(content):
+        return "cut_off"
     if not document.is_repaired:
         return None
     return None if _pages_are_there(document) and _last_object_is_finished(content) else "cut_off"
@@ -50,3 +54,20 @@ def _drawn_objects(document: fitz.Document, page: fitz.Page) -> list[int]:
 def _last_object_is_finished(content: bytes) -> bool:
     begun = [match.start() for match in re.finditer(rb"\d\s+\d+\s+obj\b", content)]
     return not begun or begun[-1] <= content.rfind(b"endobj")
+
+
+_OBJECT_BEGIN = re.compile(rb"(?:^|(?<=\s))\d{1,10}\s{1,9}\d{1,5}\s{1,9}obj\b")
+
+
+def _last_update_is_cut_off(content: bytes) -> bool:
+    """Whether objects follow the last end marker without the index that makes them count.
+
+    Each version of a PDF is written behind the one before it and closes with ``startxref``, a
+    number and ``%%EOF``. Other bytes behind a whole file (blanks, zeros, a mail) hold no object.
+    """
+    end = content.rfind(b"%%EOF")
+    if end < 0:
+        return False  # not one complete version: the other checks tell
+    update = content[end + len(b"%%EOF") :]
+    begun = [match.end() for match in _OBJECT_BEGIN.finditer(update)]
+    return bool(begun) and not re.search(rb"startxref\s+\d", update[begun[-1] :])

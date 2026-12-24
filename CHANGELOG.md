@@ -2,6 +2,13 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- A PDF whose last added part (a page appended by a scanner or an editor) is cut off is
+  reported as cut off. It opened as the earlier version, without the added answer.
+
 ## 0.5.4 — 2026-12-23
 
 The agent still uses API version `1.0.0` and grading bundle version `1`.
