@@ -1,6 +1,20 @@
 """Generated fixtures shared by the Desktop Agent and server integrity checks."""
 
+import tempfile
+from pathlib import Path
+
 import fitz
+
+
+def _with_added_page(first: bytes) -> bytes:
+    """The file after an incremental save: the first version, then the update."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "booklet.pdf"
+        path.write_bytes(first)
+        with fitz.open(path) as doc:
+            doc.new_page().insert_text((72, 100), "The added answer")
+            doc.saveIncr()
+        return path.read_bytes()
 
 
 def integrity_cases() -> tuple[tuple[str, bytes, str | None], ...]:
@@ -23,9 +37,19 @@ def integrity_cases() -> tuple[tuple[str, bytes, str | None], ...]:
         doc.xref_set_key(resources, "XObject", f"{objects} 0 R")
         missing_indirect_xobject = doc.tobytes()
 
+    # A scanner or an editor adds a page behind the whole first version. Cut off there, the file
+    # opens as the first version, without a repair and without the added answer.
+    updated = _with_added_page(healthy)
+    added = updated[len(healthy) :]
+    first_object_begun = len(healthy) + added.index(b" obj") + len(b" obj")
     before_xref = healthy[: healthy.rindex(b"\nxref\n")]
     return (
         ("healthy", healthy, None),
+        ("complete-update", updated, None),
+        ("cut-update-first-object", updated[:first_object_begun], "cut_off"),
+        ("cut-update-last-object", updated[: updated.rindex(b"endobj") + 6], "cut_off"),
+        ("cut-update-before-its-index", updated[: updated.rindex(b"startxref")], "cut_off"),
+        ("mail-behind-the-end", healthy + b"\r\n--boundary--\r\n" + bytes(64), None),
         ("repaired", before_xref, None),
         ("unfinished-object", before_xref[: before_xref.rindex(b"endobj")], "cut_off"),
         (
