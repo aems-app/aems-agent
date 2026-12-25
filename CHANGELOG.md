@@ -4,6 +4,20 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
 
 ## Unreleased
 
+The agent still uses API version `1.0.0` and grading bundle version `1`.
+
+### Fixed
+
+- A typed page is sent to AEMS without words no reader can see (white on white, invisible,
+  under a box, or in type too small to read), as AEMS reads the same file on the server.
+  The text a scanner put behind a scan is not touched by this. Pages kept from before are
+  made again.
+- When pictures fill most pages of a file and the text over them is still sent as typed text,
+  the bundle names those pages (`typed_over_pictures` in its metadata). AEMS then tells the
+  teacher that the scanner's text may have been read as the answer.
+- A PDF with other content before its header, or without its header line, is graded. It was
+  reported as unreadable, although AEMS grades the same file on the server.
+
 ## 0.5.5 — 2026-12-25
 
 The agent still uses API version `1.0.0` and grading bundle version `1`.
