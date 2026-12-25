@@ -193,13 +193,23 @@ def test_a_stamped_scan_is_sent_as_its_picture_alone(
 
 
 @pytest.mark.parametrize("strategy", PICTURES)
-def test_a_stamped_scan_without_scanner_text_is_bundled_as_it_is(
+def test_a_stamped_scan_without_scanner_text_is_sent_as_its_picture_alone(
     tmp_path: Path, strategy: str
 ) -> None:
-    """Nothing was taken out of this file, so nothing says its text is only a stamp."""
-    source = _pdf(tmp_path / "scan.pdf", [_full_page, _stamp])
+    """Defect: with the stamp as the text of its pages the booklet was refused."""
+    sheet = [_full_page, _stamp]
+    bundle = generate_bundle(_pdf(tmp_path / "scan.pdf", sheet, sheet), strategy=strategy)
 
-    assert _bundled(source, strategy) == [STAMP]
+    for page in bundle["pages"]:
+        assert page["text"] == "" and page["image_base64"]
+        assert page["needs_ocr"] and page["has_handwriting"]
+
+
+@pytest.mark.parametrize("strategy", PICTURES)
+def test_the_title_on_a_reports_cover_is_no_stamp(tmp_path: Path, strategy: str) -> None:
+    source = _pdf(tmp_path / "report.pdf", [_full_page, _stamp], [_stamp, _figure])
+
+    assert _bundled(source, strategy) == [STAMP, STAMP]
 
 
 def test_a_scan_with_scanner_text_counts_as_handwritten(tmp_path: Path) -> None:
