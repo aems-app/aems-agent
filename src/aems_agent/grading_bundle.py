@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 import fitz  # PyMuPDF
 from PIL import Image
 
+from aems_agent.invisible_text import text_a_reader_sees
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
 from aems_agent.scan_text_layer import remove_scan_text_layer, sheets_without_text, whole_page_dpi
 
@@ -114,7 +115,7 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-4"
+_PAGE_READING = "scan-text-5"
 # The modes that send a picture of a page. In every other mode the text is all the server gets.
 _PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 
@@ -130,7 +131,7 @@ def get_cache_key(
     """Build a cache key from source bytes, suffix and request parameters."""
     digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
     # The last part names how pages are read: a bundle kept by an agent that read them another
-    # way (with the scanner's text of a scan) is made again.
+    # way (with the scanner's text of a scan, or words no reader can see) is made again.
     params = f"{strategy}:{dpi}:{max_pages}:{_PAGE_READING}"
     raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -194,11 +195,11 @@ def _page_text(page: Any, scans: frozenset[int]) -> str:
 
     What is left on a scan is a stamp or a header. The server reads a page from its picture
     only when no text comes with it; with the stamp as its text the page passes for a typed one.
+    A typed page goes out without the words no reader can see, as AEMS reads it.
     """
     if page.number + 1 in scans:
         return ""
-    text: str = page.get_text("text")
-    return text
+    return text_a_reader_sees(page)
 
 
 def generate_bundle(
@@ -267,6 +268,8 @@ def generate_bundle(
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
+        texts = [_page_text(doc[i], scans) for i in range(pages_to_process)]
+
         pages: List[Dict[str, Any]] = []
         handwriting_pages = 0
         total_text_quality = 0.0
@@ -278,16 +281,13 @@ def generate_bundle(
         if strategy == "smart":
             for j in range(pages_to_process):
                 pg = doc[j]
-                if (
-                    len(_page_text(pg, scans).strip()) < _MIN_TEXT_LENGTH
-                    and pg.rect.width * pg.rect.height > 0
-                ):
+                if len(texts[j].strip()) < _MIN_TEXT_LENGTH and pg.rect.width * pg.rect.height > 0:
                     doc_has_handwriting = True
                     break
 
         for i in range(pages_to_process):
             page = doc[i]
-            text = _page_text(page, scans)
+            text = texts[i]
             rect = page.rect
             width = rect.width
             height = rect.height
