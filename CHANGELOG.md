@@ -10,7 +10,8 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
   reported as cut off. It opened as the earlier version, without the added answer.
 - A scanned page is sent to AEMS without the text a scanner or a phone put behind its picture,
   as AEMS reads the same file on the server. With that text a handwritten booklet counted as
-  typed. Pages kept from before are made again.
+  typed. Pages kept from before are made again. With the grading mode "Pure OCR" the text
+  stays: no picture is sent in that mode, so the page would reach AEMS empty.
 - A whole PDF with words behind its end that name an object ("see 1 0 obj for details") is no
   longer reported as cut off; AEMS grades the same file on the server.
 - A very long page (a phone scan stored with its pixel size as its page size) is rendered with

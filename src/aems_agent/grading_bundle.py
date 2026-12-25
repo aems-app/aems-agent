@@ -114,7 +114,9 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-1"
+_PAGE_READING = "scan-text-2"
+# The modes that send a picture of a page. In every other mode the text is all the server gets.
+_PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 
 
 def get_cache_key(
@@ -236,7 +238,10 @@ def generate_bundle(
         if reason is not None:
             return _held_bundle(strategy, reason, digest)
 
-        doc = _without_scanner_text(doc, content)
+        # A scan goes out without the scanner's text only with its picture: sent with neither,
+        # its answer counts as not handed in on the server.
+        if strategy in _PICTURE_STRATEGIES:
+            doc = _without_scanner_text(doc, content)
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
