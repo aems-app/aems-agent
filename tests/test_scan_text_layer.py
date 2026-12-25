@@ -1,0 +1,159 @@
+"""A scanned page is bundled without the text a scanner put behind its picture.
+
+The server grades a "searchable PDF" without that text (AEMS pdf/scan_text_layer.py); the desktop
+agent has to hand over the same pages, or a handwritten booklet counts as printed there.
+"""
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Callable
+
+import fitz  # PyMuPDF
+import pytest
+
+from aems_agent.grading_bundle import generate_bundle
+
+HIDDEN = "Uppgift 1 Jamvikt ger N1 sln30 - N2 = O och sedan foljer M = F L / 4 samt svar"
+SEEN = "Inkommet 2026-01-12"
+STRATEGIES = ["text_only", "multimodal", "smart"]
+
+Step = Callable[[Any], None]
+
+
+def _picture() -> Any:
+    with fitz.open() as document:
+        page = document.new_page(width=595, height=842)
+        for row in range(10):
+            page.draw_line((80, 200 + 40 * row), (500, 230 + 40 * row), width=2)
+        return page.get_pixmap(dpi=72)
+
+
+def _hidden(page: Any) -> None:
+    page.insert_text((80, 300), HIDDEN, render_mode=3)
+
+
+def _full_page(page: Any) -> None:
+    page.insert_image(page.rect, pixmap=_picture())
+
+
+def _strips(page: Any) -> None:
+    for top in range(0, 842, 100):
+        box = (0, top, 595, min(842, top + 100))
+        page.insert_image(box, pixmap=_picture(), keep_proportion=False)
+
+
+def _figure(page: Any) -> None:
+    page.insert_image((100, 100, 400, 400), pixmap=_picture())
+
+
+def _large_figure(page: Any) -> None:
+    page.insert_image((40, 140, 555, 800), pixmap=_picture(), keep_proportion=False)
+
+
+def _typed(page: Any) -> None:
+    page.insert_text((80, 80), SEEN)
+
+
+def _text_box(page: Any) -> None:
+    page.add_freetext_annot((100, 400, 300, 450), SEEN, fontsize=12)
+
+
+def _pdf(path: Path, *pages: list[Step], rotation: int = 0) -> Path:
+    with fitz.open() as document:
+        for steps in pages:
+            page = document.new_page(width=595, height=842)
+            for step in steps:
+                step(page)
+            page.set_rotation(rotation)
+        document.save(path)
+    return path
+
+
+def _texts_of(bundle: dict[str, Any]) -> list[str]:
+    return [page["text"].strip() for page in bundle["pages"]]
+
+
+def _texts(path: Path, strategy: str = "text_only") -> list[str]:
+    return _texts_of(generate_bundle(path, strategy=strategy))
+
+
+@pytest.mark.parametrize(
+    ("steps", "left"),
+    [
+        ([_full_page, _hidden], ""),
+        ([_strips, _hidden], ""),
+        ([_typed, _full_page], ""),  # the text lies under the picture
+        ([_full_page, _hidden, _typed], SEEN),  # a stamp on the scan is part of the paper
+        ([_full_page, _hidden, _text_box], SEEN),  # and so is a box typed on it
+    ],
+    ids=["picture", "strips", "under-the-picture", "stamp", "text-box"],
+)
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_a_scan_is_bundled_without_the_text_nobody_sees(
+    tmp_path: Path, steps: list[Step], left: str, rotation: int
+) -> None:
+    source = _pdf(tmp_path / "scan.pdf", steps, rotation=rotation)
+    content = source.read_bytes()
+
+    assert _texts(source) == [left]
+    assert source.read_bytes() == content
+
+
+@pytest.mark.parametrize(
+    ("steps", "left"),
+    [
+        ([_full_page], ""),
+        ([_full_page, _typed], SEEN),
+        ([_typed], SEEN),
+        ([_typed, _hidden], f"{SEEN}\n{HIDDEN}"),
+        ([_typed, _figure, _hidden], f"{SEEN}\n{HIDDEN}"),
+        ([_typed, _large_figure, _hidden], f"{SEEN}\n{HIDDEN}"),
+    ],
+    ids=["plain-scan", "stamped-scan", "typed", "typed-hidden", "typed-figure", "typed-large"],
+)
+def test_every_other_page_is_bundled_as_it_is(tmp_path: Path, steps: list[Step], left: str) -> None:
+    assert _texts(_pdf(tmp_path / "report.pdf", steps)) == [left]
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_only_the_scanned_pages_of_a_file_change(tmp_path: Path, strategy: str) -> None:
+    source = _pdf(tmp_path / "mixed.pdf", [_full_page, _hidden], [_typed, _hidden])
+
+    assert _texts(source, strategy) == ["", f"{SEEN}\n{HIDDEN}"]
+
+
+def test_a_scan_with_scanner_text_counts_as_handwritten(tmp_path: Path) -> None:
+    """The scanner's reading is long enough to pass for a typed page: no picture was sent."""
+    source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden], [_full_page, _hidden])
+    plain = _pdf(tmp_path / "plain.pdf", [_full_page], [_full_page])
+
+    bundle, same = generate_bundle(source, strategy="smart"), generate_bundle(plain, "smart")
+
+    assert bundle["metadata"]["has_handwriting"] is True
+    for page, other in zip(bundle["pages"], same["pages"], strict=True):
+        assert page["has_handwriting"] and page["needs_ocr"]
+        assert page["image_base64"] == other["image_base64"]
+        assert {**page, "images": [], "image_base64": ""} == {
+            **other,
+            "images": [],
+            "image_base64": "",
+        }
+
+
+def test_a_bundle_kept_by_an_earlier_agent_is_made_again(tmp_path: Path) -> None:
+    """The earlier agent kept the scanner's text under the same file name and contents."""
+    source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden])
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    key = hashlib.sha256(f"{digest}|.pdf|text_only:150:None".encode()).hexdigest()
+    kept = {
+        "bundle_version": 1,
+        "strategy": "text_only",
+        "pages": [{"page_number": 1, "text": HIDDEN}],
+        "source_pdf_sha256": digest,
+    }
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / f"text_only_150_None_{key}.json").write_text(json.dumps(kept), encoding="utf-8")
+
+    assert _texts_of(generate_bundle(source, cache_dir=cache)) == [""]
