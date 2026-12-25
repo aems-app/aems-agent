@@ -164,8 +164,8 @@ def _held_bundle(
     return bundle
 
 
-def _without_scanner_text(doc: Any, content: bytes) -> Any:
-    """``doc`` without the text a scanner put behind a scan, as AEMS reads the same file.
+def _without_scanner_text(doc: Any, content: bytes) -> tuple[Any, frozenset[int]]:
+    """``doc`` without the text a scanner put behind a scan, and those pages, counted from 1.
 
     A failure here bundles the file as it is: the layer is a flaw in it, not a reason to stop.
     """
@@ -175,10 +175,22 @@ def _without_scanner_text(doc: Any, content: bytes) -> Any:
         logger.warning("The scanner's text could not be removed (%s)", type(exc).__name__)
         unchanged = fitz.open(stream=content)
         doc.close()
-        return unchanged
+        return unchanged, frozenset()
     if pages:
         logger.info("Bundled without the scanner's text on pages %s", pages)
-    return doc
+    return doc, frozenset(pages)
+
+
+def _page_text(page: Any, scans: frozenset[int]) -> str:
+    """The text sent for the page: none for a scan, which goes out as its picture.
+
+    What is left on a scan is a stamp or a header. The server reads a page from its picture
+    only when no text comes with it; with the stamp as its text the page passes for a typed one.
+    """
+    if page.number + 1 in scans:
+        return ""
+    text: str = page.get_text("text")
+    return text
 
 
 def generate_bundle(
@@ -240,8 +252,9 @@ def generate_bundle(
 
         # A scan goes out without the scanner's text only with its picture: sent with neither,
         # its answer counts as not handed in on the server.
+        scans: frozenset[int] = frozenset()
         if strategy in _PICTURE_STRATEGIES:
-            doc = _without_scanner_text(doc, content)
+            doc, scans = _without_scanner_text(doc, content)
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
@@ -257,7 +270,7 @@ def generate_bundle(
             for j in range(pages_to_process):
                 pg = doc[j]
                 if (
-                    len(pg.get_text("text").strip()) < _MIN_TEXT_LENGTH
+                    len(_page_text(pg, scans).strip()) < _MIN_TEXT_LENGTH
                     and pg.rect.width * pg.rect.height > 0
                 ):
                     doc_has_handwriting = True
@@ -265,7 +278,7 @@ def generate_bundle(
 
         for i in range(pages_to_process):
             page = doc[i]
-            text = page.get_text("text")
+            text = _page_text(page, scans)
             rect = page.rect
             width = rect.width
             height = rect.height
