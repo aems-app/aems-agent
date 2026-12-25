@@ -20,6 +20,7 @@ import fitz  # PyMuPDF
 from PIL import Image
 
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
+from aems_agent.scan_text_layer import remove_scan_text_layer
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +110,9 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
+_PAGE_READING = "scan-text-1"
+
+
 def get_cache_key(
     pdf_path: Path,
     strategy: str,
@@ -119,7 +123,9 @@ def get_cache_key(
 ) -> str:
     """Build a cache key from source bytes, suffix and request parameters."""
     digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
-    params = f"{strategy}:{dpi}:{max_pages}"
+    # The last part names how pages are read: a bundle kept by an agent that read them another
+    # way (with the scanner's text of a scan) is made again.
+    params = f"{strategy}:{dpi}:{max_pages}:{_PAGE_READING}"
     raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
@@ -150,6 +156,23 @@ def _held_bundle(
     if digest is not None:
         bundle["source_pdf_sha256"] = digest
     return bundle
+
+
+def _without_scanner_text(doc: Any, content: bytes) -> Any:
+    """``doc`` without the text a scanner put behind a scan, as AEMS reads the same file.
+
+    A failure here bundles the file as it is: the layer is a flaw in it, not a reason to stop.
+    """
+    try:
+        pages = remove_scan_text_layer(doc, content)
+    except Exception as exc:
+        logger.warning("The scanner's text could not be removed (%s)", type(exc).__name__)
+        unchanged = fitz.open(stream=content)
+        doc.close()
+        return unchanged
+    if pages:
+        logger.info("Bundled without the scanner's text on pages %s", pages)
+    return doc
 
 
 def generate_bundle(
@@ -209,6 +232,7 @@ def generate_bundle(
         if reason is not None:
             return _held_bundle(strategy, reason, digest)
 
+        doc = _without_scanner_text(doc, content)
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 

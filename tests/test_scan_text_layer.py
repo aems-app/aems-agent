@@ -12,6 +12,7 @@ from typing import Any, Callable
 import fitz  # PyMuPDF
 import pytest
 
+from aems_agent import grading_bundle, scan_text_layer
 from aems_agent.grading_bundle import generate_bundle
 
 HIDDEN = "Uppgift 1 Jamvikt ger N1 sln30 - N2 = O och sedan foljer M = F L / 4 samt svar"
@@ -157,3 +158,63 @@ def test_a_bundle_kept_by_an_earlier_agent_is_made_again(tmp_path: Path) -> None
     (cache / f"text_only_150_None_{key}.json").write_text(json.dumps(kept), encoding="utf-8")
 
     assert _texts_of(generate_bundle(source, cache_dir=cache)) == [""]
+
+
+def test_a_typed_line_between_two_pictures_stays(tmp_path: Path) -> None:
+    """It lies under a picture in the file and is seen on the page: taking it changes the page."""
+    assert _texts(_pdf(tmp_path / "scan.pdf", [_full_page, _typed, _figure])) == [SEEN]
+
+
+def test_a_very_long_scan_is_compared_at_a_size_that_fits(tmp_path: Path) -> None:
+    source = tmp_path / "long.pdf"
+    with fitz.open() as document:
+        page = document.new_page(width=300, height=12000)
+        page.insert_image(page.rect, pixmap=_picture(), keep_proportion=False)
+        _hidden(page)
+        document.save(source)
+
+    assert _texts(source) == [""]
+
+
+def test_a_photo_is_bundled_as_it_is(tmp_path: Path) -> None:
+    source = tmp_path / "photo.png"
+    _picture().save(source)
+
+    assert scan_text_layer.pages_with_a_layer(source.read_bytes()) == {}
+    assert _texts(source) == [""]
+
+
+def test_a_locked_pdf_is_left_alone(tmp_path: Path) -> None:
+    source = tmp_path / "locked.pdf"
+    with fitz.open() as document:
+        page = document.new_page(width=595, height=842)
+        _full_page(page)
+        _hidden(page)
+        document.save(source, encryption=fitz.PDF_ENCRYPT_AES_256, user_pw="1212", owner_pw="1212")
+
+    assert scan_text_layer.pages_with_a_layer(source.read_bytes()) == {}
+
+
+def test_a_file_whose_text_cannot_be_taken_out_is_bundled_as_it_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden], [_full_page, _hidden])
+    taken: list[int] = []
+
+    def fails_on_the_second_page(page: Any, text: int) -> None:
+        if taken:
+            raise RuntimeError(HIDDEN)
+        taken.append(page.number)
+        page.add_redact_annot(page.rect, fill=False)
+        page.apply_redactions(images=fitz.PDF_REDACT_IMAGE_NONE, text=text)
+
+    monkeypatch.setattr(
+        scan_text_layer, "pages_with_a_layer", lambda content: {0: 0, 1: 0}, raising=True
+    )
+    monkeypatch.setattr(scan_text_layer, "_remove_text", fails_on_the_second_page)
+
+    with caplog.at_level("WARNING", logger=grading_bundle.logger.name):
+        assert _texts(source) == [HIDDEN, HIDDEN]
+
+    assert taken == [0]
+    assert "RuntimeError" in caplog.text and HIDDEN not in caplog.text

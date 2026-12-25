@@ -8,6 +8,9 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
 
 - A PDF whose last added part (a page appended by a scanner or an editor) is cut off is
   reported as cut off. It opened as the earlier version, without the added answer.
+- A scanned page is sent to AEMS without the text a scanner or a phone put behind its picture,
+  as AEMS reads the same file on the server. With that text a handwritten booklet counted as
+  typed. Pages kept from before are made again.
 
 ## 0.5.4 — 2026-12-23
 
