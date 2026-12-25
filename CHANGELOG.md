@@ -11,6 +11,8 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
 - A scanned page is sent to AEMS without the text a scanner or a phone put behind its picture,
   as AEMS reads the same file on the server. With that text a handwritten booklet counted as
   typed. Pages kept from before are made again.
+- A whole PDF with words behind its end that name an object ("see 1 0 obj for details") is no
+  longer reported as cut off; AEMS grades the same file on the server.
 
 ## 0.5.4 — 2026-12-23
 

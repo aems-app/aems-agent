@@ -57,6 +57,20 @@ def _last_object_is_finished(content: bytes) -> bool:
 
 
 _OBJECT_BEGIN = re.compile(rb"(?:^|(?<=\s))\d{1,10}\s{1,9}\d{1,5}\s{1,9}obj\b")
+# What can stand behind it: a value, a comment, or the end of the bytes, also inside a word.
+_WORDS = (b"true", b"false", b"null", b"endobj")
+
+
+def _begins_an_object(content: bytes, header: re.Match[bytes]) -> bool:
+    """Whether the header begins its line and a value follows, unlike "see 1 0 obj for details"."""
+    if content[: header.start()].rpartition(b"\n")[2].rpartition(b"\r")[2].strip():
+        return False
+    value = content[header.end() :].lstrip()[:6]
+    return (
+        not value
+        or value[:1] in b"<[(/+-.%0123456789"
+        or any(value.startswith(word) or word.startswith(value) for word in _WORDS)
+    )
 
 
 def _last_update_is_cut_off(content: bytes) -> bool:
@@ -64,10 +78,13 @@ def _last_update_is_cut_off(content: bytes) -> bool:
 
     Each version of a PDF is written behind the one before it and closes with ``startxref``, a
     number and ``%%EOF``. Other bytes behind a whole file (blanks, zeros, a mail) hold no object.
+    A cut in the blank or comment line before the first object is not seen: a whole file can end so.
     """
     end = content.rfind(b"%%EOF")
     if end < 0:
         return False  # not one complete version: the other checks tell
     update = content[end + len(b"%%EOF") :]
-    begun = [match.end() for match in _OBJECT_BEGIN.finditer(update)]
-    return bool(begun) and not re.search(rb"startxref\s+\d", update[begun[-1] :])
+    begun = list(_OBJECT_BEGIN.finditer(update))
+    return any(_begins_an_object(update, header) for header in begun) and not re.search(
+        rb"startxref\s+\d", update[begun[-1].end() :]
+    )
