@@ -138,7 +138,7 @@ def _removable_text(content: bytes, number: int) -> int | None:
     before: bytes | None = None
     layer = ""
     for text in (fitz.PDF_REDACT_TEXT_REMOVE, fitz.PDF_REDACT_TEXT_REMOVE_INVISIBLE):
-        with fitz.open(stream=content) as document:
+        with fitz.open(stream=content, filetype="pdf") as document:
             page = document[number]
             if before is None:
                 before, layer = _pixels(page), page.get_text()
@@ -150,7 +150,7 @@ def _removable_text(content: bytes, number: int) -> int | None:
 
 def pages_with_a_layer(content: bytes) -> dict[int, int]:
     """For each scanned page of the PDF with scanner text, counted from 0: which text can go."""
-    with fitz.open(stream=content) as document:
+    with fitz.open(stream=content, filetype="pdf") as document:
         if not document.is_pdf or document.needs_pass:
             return {}
         numbers = [page.number for page in document if _is_scanned_sheet_with_text(page)]

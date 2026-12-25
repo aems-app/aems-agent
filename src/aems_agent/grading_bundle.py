@@ -164,7 +164,15 @@ def _held_bundle(
     return bundle
 
 
-def _without_scanner_text(doc: Any, content: bytes) -> Any:
+def _opened(content: bytes, suffix: str) -> Any:
+    """The bytes opened under the name of their file, as AEMS opens the file by its path.
+
+    MuPDF tells a PDF from its first 4 KB or from its name: one that begins late has the name only.
+    """
+    return fitz.open(stream=content, filetype="pdf" if suffix.lower() == ".pdf" else None)
+
+
+def _without_scanner_text(doc: Any, content: bytes, suffix: str) -> Any:
     """``doc`` without the text a scanner put behind a scan.
 
     A failure here bundles the file as it is: the layer is a flaw in it, not a reason to stop.
@@ -173,7 +181,7 @@ def _without_scanner_text(doc: Any, content: bytes) -> Any:
         pages = remove_scan_text_layer(doc, content)
     except Exception as exc:
         logger.warning("The scanner's text could not be removed (%s)", type(exc).__name__)
-        unchanged = fitz.open(stream=content)
+        unchanged = _opened(content, suffix)
         doc.close()
         return unchanged
     if pages:
@@ -239,7 +247,7 @@ def generate_bundle(
             pass  # Cache missing or corrupted, regenerate.
 
     try:
-        doc = fitz.open(stream=content)
+        doc = _opened(content, pdf_path.suffix)
     except Exception:  # MuPDF uses several exception families for open errors.
         return _held_bundle(strategy, "unreadable", digest)
     try:
@@ -254,7 +262,7 @@ def generate_bundle(
         # its answer counts as not handed in on the server.
         scans: frozenset[int] = frozenset()
         if strategy in _PICTURE_STRATEGIES:
-            doc = _without_scanner_text(doc, content)
+            doc = _without_scanner_text(doc, content, pdf_path.suffix)
             scans = sheets_without_text(doc)
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
