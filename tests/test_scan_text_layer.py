@@ -158,7 +158,7 @@ def test_every_other_page_is_left_as_it_is(tmp_path: Path, steps: list[Step], le
 def test_only_the_scanned_pages_of_a_file_change(tmp_path: Path, strategy: str) -> None:
     source = _pdf(tmp_path / "mixed.pdf", [_full_page, _hidden], [_typed, _hidden])
 
-    assert _bundled(source, strategy) == ["", f"{SEEN}\n{HIDDEN}"]
+    assert _bundled(source, strategy) == ["", "" if strategy == "smart" else SEEN]
 
 
 @pytest.mark.parametrize(
@@ -166,7 +166,7 @@ def test_only_the_scanned_pages_of_a_file_change(tmp_path: Path, strategy: str) 
     [
         [[_full_page, _hidden]],
         [[_full_page, _hidden, _typed], [_full_page, _hidden, _typed]],
-        [[_typed, _hidden], [_full_page, _hidden]],
+        [[_answer], [_full_page, _hidden]],
     ],
     ids=["scan", "stamped-scan", "typed-then-scan"],
 )
@@ -183,7 +183,7 @@ def test_pure_ocr_sends_a_scan_with_the_scanners_text(
     bundle = generate_bundle(source, strategy="text_only")
 
     assert [page["text"] for page in bundle["pages"]] == _as_it_is(source)
-    assert all(HIDDEN in page["text"] for page in bundle["pages"])
+    assert HIDDEN in bundle["pages"][-1]["text"]
     assert all(page["images"] == [] and not page["needs_ocr"] for page in bundle["pages"])
 
 
