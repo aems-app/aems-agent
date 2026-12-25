@@ -21,7 +21,12 @@ from PIL import Image
 
 from aems_agent.invisible_text import text_a_reader_sees
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
-from aems_agent.scan_text_layer import remove_scan_text_layer, sheets_without_text, whole_page_dpi
+from aems_agent.scan_text_layer import (
+    remove_scan_text_layer,
+    sheets_without_text,
+    typed_over_pictures,
+    whole_page_dpi,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +193,15 @@ def _without_scanner_text(doc: Any, content: bytes, suffix: str) -> Any:
     if pages:
         logger.info("Bundled without the scanner's text on pages %s", pages)
     return doc
+
+
+def _typed_over_pictures(doc: Any, scans: frozenset[int], pages_sent: int) -> list[int]:
+    """The pages AEMS tells the teacher about; a file that cannot be compared has none."""
+    try:
+        return [page for page in typed_over_pictures(doc, scans) if page <= pages_sent]
+    except Exception as exc:
+        logger.warning("The pictures could not be compared (%s)", type(exc).__name__)
+        return []
 
 
 def _page_text(page: Any, scans: frozenset[int]) -> str:
@@ -408,6 +422,10 @@ def generate_bundle(
                 "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             },
         }
+
+        named = _typed_over_pictures(doc, scans, pages_to_process)
+        if named:
+            bundle["metadata"]["typed_over_pictures"] = named
 
         # Calculate size and update
         bundle_json = json.dumps(bundle, ensure_ascii=False)
