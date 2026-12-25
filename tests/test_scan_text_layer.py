@@ -17,7 +17,7 @@ from aems_agent.grading_bundle import generate_bundle
 
 HIDDEN = "Uppgift 1 Jamvikt ger N1 sln30 - N2 = O och sedan foljer M = F L / 4 samt svar"
 SEEN = "Inkommet 2026-01-12"
-STRATEGIES = ["text_only", "multimodal", "smart"]
+PICTURES = ["multimodal", "smart"]  # the modes that send a picture of a page
 
 Step = Callable[[Any], None]
 
@@ -75,8 +75,21 @@ def _texts_of(bundle: dict[str, Any]) -> list[str]:
     return [page["text"].strip() for page in bundle["pages"]]
 
 
-def _texts(path: Path, strategy: str = "text_only") -> list[str]:
+def _bundled(path: Path, strategy: str) -> list[str]:
     return _texts_of(generate_bundle(path, strategy=strategy))
+
+
+def _texts(path: Path) -> list[str]:
+    """The text left on each page once the scanner's text is taken out of the document."""
+    content = path.read_bytes()
+    with fitz.open(stream=content) as document:
+        scan_text_layer.remove_scan_text_layer(document, content)
+        return [page.get_text("text").strip() for page in document]
+
+
+def _as_it_is(path: Path) -> list[str]:
+    with fitz.open(path) as document:
+        return [page.get_text("text") for page in document]
 
 
 @pytest.mark.parametrize(
@@ -91,7 +104,7 @@ def _texts(path: Path, strategy: str = "text_only") -> list[str]:
     ids=["picture", "strips", "under-the-picture", "stamp", "text-box"],
 )
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
-def test_a_scan_is_bundled_without_the_text_nobody_sees(
+def test_a_scan_loses_the_text_nobody_sees(
     tmp_path: Path, steps: list[Step], left: str, rotation: int
 ) -> None:
     source = _pdf(tmp_path / "scan.pdf", steps, rotation=rotation)
@@ -113,15 +126,41 @@ def test_a_scan_is_bundled_without_the_text_nobody_sees(
     ],
     ids=["plain-scan", "stamped-scan", "typed", "typed-hidden", "typed-figure", "typed-large"],
 )
-def test_every_other_page_is_bundled_as_it_is(tmp_path: Path, steps: list[Step], left: str) -> None:
+def test_every_other_page_is_left_as_it_is(tmp_path: Path, steps: list[Step], left: str) -> None:
     assert _texts(_pdf(tmp_path / "report.pdf", steps)) == [left]
 
 
-@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize("strategy", PICTURES)
 def test_only_the_scanned_pages_of_a_file_change(tmp_path: Path, strategy: str) -> None:
     source = _pdf(tmp_path / "mixed.pdf", [_full_page, _hidden], [_typed, _hidden])
 
-    assert _texts(source, strategy) == ["", f"{SEEN}\n{HIDDEN}"]
+    assert _bundled(source, strategy) == ["", f"{SEEN}\n{HIDDEN}"]
+
+
+@pytest.mark.parametrize(
+    "pages",
+    [
+        [[_full_page, _hidden]],
+        [[_full_page, _hidden, _typed], [_full_page, _hidden, _typed]],
+        [[_typed, _hidden], [_full_page, _hidden]],
+    ],
+    ids=["scan", "stamped-scan", "typed-then-scan"],
+)
+def test_pure_ocr_sends_a_scan_with_the_scanners_text(
+    tmp_path: Path, pages: list[list[Step]]
+) -> None:
+    """Defect: a page sent with neither text nor picture.
+
+    No picture goes out in this mode. Without the scanner's text the server had nothing to read:
+    the answer on the page counted as not handed in, or the whole booklet was refused.
+    """
+    source = _pdf(tmp_path / "scan.pdf", *pages)
+
+    bundle = generate_bundle(source, strategy="text_only")
+
+    assert [page["text"] for page in bundle["pages"]] == _as_it_is(source)
+    assert all(HIDDEN in page["text"] for page in bundle["pages"])
+    assert all(page["images"] == [] and not page["needs_ocr"] for page in bundle["pages"])
 
 
 def test_a_scan_with_scanner_text_counts_as_handwritten(tmp_path: Path) -> None:
@@ -146,18 +185,18 @@ def test_a_bundle_kept_by_an_earlier_agent_is_made_again(tmp_path: Path) -> None
     """The earlier agent kept the scanner's text under the same file name and contents."""
     source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden])
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    key = hashlib.sha256(f"{digest}|.pdf|text_only:150:None".encode()).hexdigest()
+    key = hashlib.sha256(f"{digest}|.pdf|smart:150:None".encode()).hexdigest()
     kept = {
         "bundle_version": 1,
-        "strategy": "text_only",
+        "strategy": "smart",
         "pages": [{"page_number": 1, "text": HIDDEN}],
         "source_pdf_sha256": digest,
     }
     cache = tmp_path / "cache"
     cache.mkdir()
-    (cache / f"text_only_150_None_{key}.json").write_text(json.dumps(kept), encoding="utf-8")
+    (cache / f"smart_150_None_{key}.json").write_text(json.dumps(kept), encoding="utf-8")
 
-    assert _texts_of(generate_bundle(source, cache_dir=cache)) == [""]
+    assert _texts_of(generate_bundle(source, strategy="smart", cache_dir=cache)) == [""]
 
 
 def test_a_typed_line_between_two_pictures_stays(tmp_path: Path) -> None:
@@ -214,7 +253,7 @@ def test_a_file_whose_text_cannot_be_taken_out_is_bundled_as_it_is(
     monkeypatch.setattr(scan_text_layer, "_remove_text", fails_on_the_second_page)
 
     with caplog.at_level("WARNING", logger=grading_bundle.logger.name):
-        assert _texts(source) == [HIDDEN, HIDDEN]
+        assert _bundled(source, "multimodal") == [HIDDEN, HIDDEN]
 
     assert taken == [0]
     assert "RuntimeError" in caplog.text and HIDDEN not in caplog.text
