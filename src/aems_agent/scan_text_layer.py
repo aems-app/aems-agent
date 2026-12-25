@@ -34,11 +34,19 @@ def _is_scanned_sheet_with_text(page: Any) -> bool:
     )
 
 
+def whole_page_dpi(width: float, height: float, dpi: int) -> int:
+    """``dpi`` for a whole page of this size in points, or less so its longest side fits.
+
+    The same limit as AEMS's ``page_dpi``: an ordinary page keeps its resolution exactly.
+    """
+    longest = max(float(width), float(height))
+    if longest * dpi / 72 <= _WHOLE_PAGE_MAX_SIDE_PX:
+        return dpi
+    return max(1, int(_WHOLE_PAGE_MAX_SIDE_PX * 72 / longest))
+
+
 def _pixels(page: Any) -> bytes:
-    longest = max(float(page.rect.width), float(page.rect.height))
-    dpi = _CHECK_DPI
-    if longest * dpi / 72 > _WHOLE_PAGE_MAX_SIDE_PX:
-        dpi = max(1, int(_WHOLE_PAGE_MAX_SIDE_PX * 72 / longest))
+    dpi = whole_page_dpi(page.rect.width, page.rect.height, _CHECK_DPI)
     return bytes(page.get_pixmap(dpi=dpi, alpha=False).samples)
 
 

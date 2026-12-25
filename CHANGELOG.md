@@ -13,6 +13,8 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
   typed. Pages kept from before are made again.
 - A whole PDF with words behind its end that name an object ("see 1 0 obj for details") is no
   longer reported as cut off; AEMS grades the same file on the server.
+- A very long page (a phone scan stored with its pixel size as its page size) is rendered with
+  its longest side within 10 000 px, the size AEMS renders the same page at on the server.
 
 ## 0.5.4 — 2026-12-23
 

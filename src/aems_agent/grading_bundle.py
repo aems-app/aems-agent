@@ -20,7 +20,7 @@ import fitz  # PyMuPDF
 from PIL import Image
 
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
-from aems_agent.scan_text_layer import remove_scan_text_layer
+from aems_agent.scan_text_layer import remove_scan_text_layer, whole_page_dpi
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,11 @@ def _safe_render_dpi(width: float, height: float, dpi: int) -> int:
     original dpi unchanged for any page that renders under ``_MAX_RENDER_PIXELS``
     (i.e. every realistic exam page); for an oversized page it returns a smaller
     dpi so ``width×height`` pixels fit the cap, preserving aspect ratio.
+
+    Before that the longest side is kept within the length AEMS renders a whole page at, so a
+    long page (a phone scan stored with its pixel size as its page size) has the server's size.
     """
+    dpi = whole_page_dpi(width, height, dpi)
     zoom = dpi / 72.0
     pixels = (width * zoom) * (height * zoom)
     if pixels <= _MAX_RENDER_PIXELS or pixels <= 0:
