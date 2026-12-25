@@ -98,13 +98,16 @@ def _removable_text(content: bytes, number: int) -> int | None:
     """Which text can go from the page without changing a pixel of it; None for none.
 
     A stamp or a typed line on the scan is seen, so then only the text that is not drawn goes.
+    The text is taken from the page that was drawn as it is, so the picture of a scan is read
+    once. Only a page with seen text is opened again: taken text does not come back.
     """
-    with fitz.open(stream=content) as document:
-        page = document[number]
-        before, layer = _pixels(page), page.get_text()
+    before: bytes | None = None
+    layer = ""
     for text in (fitz.PDF_REDACT_TEXT_REMOVE, fitz.PDF_REDACT_TEXT_REMOVE_INVISIBLE):
         with fitz.open(stream=content) as document:
             page = document[number]
+            if before is None:
+                before, layer = _pixels(page), page.get_text()
             _remove_text(page, text)
             if page.get_text() != layer and _pixels(page) == before:
                 return int(text)
