@@ -2,6 +2,27 @@
 
 All notable changes to `aems-agent` are recorded here. Format follows [Keep a Changelog](https://keepachangelog.com/) and the project uses [SemVer](https://semver.org/).
 
+## Unreleased
+
+## 0.5.5 — 2026-12-25
+
+The agent still uses API version `1.0.0` and grading bundle version `1`.
+
+### Fixed
+
+- A PDF whose last added part (a page appended by a scanner or an editor) is cut off is
+  reported as cut off. It opened as the earlier version, without the added answer.
+- A scanned page is sent to AEMS without the text a scanner or a phone put behind its picture,
+  as AEMS reads the same file on the server. With that text a handwritten booklet counted as
+  typed. Such a page goes out as its picture alone: a stamp or header printed on the scan is
+  not sent as the text of the page, which made AEMS refuse the booklet. Pages kept from
+  before are made again. With the grading mode "Pure OCR" the text stays: no picture is
+  sent in that mode, so the page would reach AEMS empty.
+- A whole PDF with words behind its end that name an object ("see 1 0 obj for details") is no
+  longer reported as cut off; AEMS grades the same file on the server.
+- A very long page (a phone scan stored with its pixel size as its page size) is rendered with
+  its longest side within 10 000 px, the size AEMS renders the same page at on the server.
+
 ## 0.5.4 — 2026-12-23
 
 The agent still uses API version `1.0.0` and grading bundle version `1`.

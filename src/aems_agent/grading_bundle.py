@@ -20,6 +20,7 @@ import fitz  # PyMuPDF
 from PIL import Image
 
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
+from aems_agent.scan_text_layer import remove_scan_text_layer, sheets_without_text, whole_page_dpi
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +43,11 @@ def _safe_render_dpi(width: float, height: float, dpi: int) -> int:
     original dpi unchanged for any page that renders under ``_MAX_RENDER_PIXELS``
     (i.e. every realistic exam page); for an oversized page it returns a smaller
     dpi so ``width×height`` pixels fit the cap, preserving aspect ratio.
+
+    Before that the longest side is kept within the length AEMS renders a whole page at, so a
+    long page (a phone scan stored with its pixel size as its page size) has the server's size.
     """
+    dpi = whole_page_dpi(width, height, dpi)
     zoom = dpi / 72.0
     pixels = (width * zoom) * (height * zoom)
     if pixels <= _MAX_RENDER_PIXELS or pixels <= 0:
@@ -109,6 +114,11 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
+_PAGE_READING = "scan-text-4"
+# The modes that send a picture of a page. In every other mode the text is all the server gets.
+_PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
+
+
 def get_cache_key(
     pdf_path: Path,
     strategy: str,
@@ -119,7 +129,9 @@ def get_cache_key(
 ) -> str:
     """Build a cache key from source bytes, suffix and request parameters."""
     digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
-    params = f"{strategy}:{dpi}:{max_pages}"
+    # The last part names how pages are read: a bundle kept by an agent that read them another
+    # way (with the scanner's text of a scan) is made again.
+    params = f"{strategy}:{dpi}:{max_pages}:{_PAGE_READING}"
     raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
@@ -150,6 +162,35 @@ def _held_bundle(
     if digest is not None:
         bundle["source_pdf_sha256"] = digest
     return bundle
+
+
+def _without_scanner_text(doc: Any, content: bytes) -> Any:
+    """``doc`` without the text a scanner put behind a scan.
+
+    A failure here bundles the file as it is: the layer is a flaw in it, not a reason to stop.
+    """
+    try:
+        pages = remove_scan_text_layer(doc, content)
+    except Exception as exc:
+        logger.warning("The scanner's text could not be removed (%s)", type(exc).__name__)
+        unchanged = fitz.open(stream=content)
+        doc.close()
+        return unchanged
+    if pages:
+        logger.info("Bundled without the scanner's text on pages %s", pages)
+    return doc
+
+
+def _page_text(page: Any, scans: frozenset[int]) -> str:
+    """The text sent for the page: none for a scan, which goes out as its picture.
+
+    What is left on a scan is a stamp or a header. The server reads a page from its picture
+    only when no text comes with it; with the stamp as its text the page passes for a typed one.
+    """
+    if page.number + 1 in scans:
+        return ""
+    text: str = page.get_text("text")
+    return text
 
 
 def generate_bundle(
@@ -209,6 +250,12 @@ def generate_bundle(
         if reason is not None:
             return _held_bundle(strategy, reason, digest)
 
+        # A scan goes out without the scanner's text only with its picture: sent with neither,
+        # its answer counts as not handed in on the server.
+        scans: frozenset[int] = frozenset()
+        if strategy in _PICTURE_STRATEGIES:
+            doc = _without_scanner_text(doc, content)
+            scans = sheets_without_text(doc)
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
@@ -224,7 +271,7 @@ def generate_bundle(
             for j in range(pages_to_process):
                 pg = doc[j]
                 if (
-                    len(pg.get_text("text").strip()) < _MIN_TEXT_LENGTH
+                    len(_page_text(pg, scans).strip()) < _MIN_TEXT_LENGTH
                     and pg.rect.width * pg.rect.height > 0
                 ):
                     doc_has_handwriting = True
@@ -232,7 +279,7 @@ def generate_bundle(
 
         for i in range(pages_to_process):
             page = doc[i]
-            text = page.get_text("text")
+            text = _page_text(page, scans)
             rect = page.rect
             width = rect.width
             height = rect.height
