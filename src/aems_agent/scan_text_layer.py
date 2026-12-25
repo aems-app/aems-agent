@@ -9,6 +9,7 @@ out of the document held in memory. The file on disk is never written.
 
 import re
 from collections import Counter
+from hashlib import sha256
 from typing import Any
 
 import fitz
@@ -138,7 +139,7 @@ def _removable_text(content: bytes, number: int) -> int | None:
     before: bytes | None = None
     layer = ""
     for text in (fitz.PDF_REDACT_TEXT_REMOVE, fitz.PDF_REDACT_TEXT_REMOVE_INVISIBLE):
-        with fitz.open(stream=content) as document:
+        with fitz.open(stream=content, filetype="pdf") as document:
             page = document[number]
             if before is None:
                 before, layer = _pixels(page), page.get_text()
@@ -150,7 +151,7 @@ def _removable_text(content: bytes, number: int) -> int | None:
 
 def pages_with_a_layer(content: bytes) -> dict[int, int]:
     """For each scanned page of the PDF with scanner text, counted from 0: which text can go."""
-    with fitz.open(stream=content) as document:
+    with fitz.open(stream=content, filetype="pdf") as document:
         if not document.is_pdf or document.needs_pass:
             return {}
         numbers = [page.number for page in document if _is_scanned_sheet_with_text(page)]
@@ -164,3 +165,53 @@ def remove_scan_text_layer(document: Any, content: bytes) -> list[int]:
     for number, text in layers.items():
         _remove_text(document[number], text)
     return [number + 1 for number in layers]
+
+
+def _pages_with_their_own_picture(document: Any) -> set[int]:
+    """The pages whose largest picture is on no other page: that of a scan, not a background."""
+    largest = {}
+    for page in document:
+        pictures = page.get_images()
+        if pictures:
+            xref, *_ = max(pictures, key=lambda item: item[2] * item[3])
+            # The bytes, not the number: some programs store a background once for every page.
+            largest[page.number] = sha256(document.xref_stream_raw(xref)).digest()
+    times = Counter(largest.values())
+    return {number for number, picture in largest.items() if times[picture] == 1}
+
+
+def _lies_on_the_pictures(page: Any) -> bool:
+    """Whether most words stand on a picture; the caption of a large figure stands beside it."""
+    pictures = [
+        fitz.Rect(at) for kind, at in page.get_bboxlog() if kind.startswith(("fill-im", "clip-im"))
+    ]
+    words = [fitz.Rect(word[:4]) for word in page.get_text("words")]
+    middles = [(word.tl + word.br) / 2 for word in words]
+    return 2 * sum(any(at in box for box in pictures) for at in middles) > len(middles)
+
+
+def typed_over_pictures(document: Any, scans: frozenset[int]) -> list[int]:
+    """The pages, from 1, whose text is sent as typed although it lies on a picture of the page.
+
+    The same rule as AEMS's: empty unless pictures fill most pages of the file and most of its
+    text is such text, a scan whose text is written in a way this module does not know. One such
+    page in a longer file is a cover. ``scans`` are the pages that are sent without their text.
+    """
+    typed = [
+        page.number
+        for page in document
+        if page.number + 1 not in scans and len(page.get_text("text").strip()) >= _LEAST_TEXT
+    ]
+    least = min(2, len(document))
+    if len(typed) < least:
+        return []
+    filled = {
+        number
+        for number in _pages_with_their_own_picture(document)
+        if _last_picture_of_a_sheet(document[number], document[number].get_bboxlog()) is not None
+    }
+    found = [
+        number for number in typed if number in filled and _lies_on_the_pictures(document[number])
+    ]
+    is_a_scan = 2 * len(filled) > len(document) and 2 * len(found) > len(typed)
+    return [number + 1 for number in found] if is_a_scan and len(found) >= least else []

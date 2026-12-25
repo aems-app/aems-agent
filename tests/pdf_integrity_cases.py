@@ -50,6 +50,9 @@ def integrity_cases() -> tuple[tuple[str, bytes, str | None], ...]:
         ("cut-update-last-object", updated[: updated.rindex(b"endobj") + 6], "cut_off"),
         ("cut-update-before-its-index", updated[: updated.rindex(b"startxref")], "cut_off"),
         ("mail-behind-the-end", healthy + b"\r\n--boundary--\r\n" + bytes(64), None),
+        # They open only under their .pdf name, as the server opens them.
+        ("mail-before-the-header", b"X-Mail: y\r\n" * 460 + healthy, None),
+        ("no-header-line", healthy.split(b"\n", 1)[1], None),
         # Words behind a whole file that name an object are no object: the server grades these.
         ("words-naming-an-object", healthy + b"\nsee 1 0 obj for details\n", None),
         (
