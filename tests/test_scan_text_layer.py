@@ -61,6 +61,25 @@ def _stamp(page: Any) -> None:
     page.insert_text((80, 80), STAMP)
 
 
+def _title(page: Any) -> None:
+    page.insert_text((80, 400), STAMP)
+
+
+def _answer(page: Any) -> None:
+    for row in range(15):
+        page.insert_text(
+            (80, 150 + 20 * row), f"Rad {row}: kraften delad med arean ger spanningen."
+        )
+
+
+def _code_picture(page: Any) -> None:
+    page.insert_image((500, 780, 560, 840), pixmap=_picture())
+
+
+def _small_scan(page: Any) -> None:
+    page.insert_image((40, 110, 555, 830), pixmap=_picture(), keep_proportion=False)
+
+
 def _text_box(page: Any) -> None:
     page.add_freetext_annot((100, 400, 300, 450), SEEN, fontsize=12)
 
@@ -206,10 +225,43 @@ def test_a_stamped_scan_without_scanner_text_is_sent_as_its_picture_alone(
 
 
 @pytest.mark.parametrize("strategy", PICTURES)
+@pytest.mark.parametrize(
+    "sheet",
+    [
+        [_full_page, _stamp],
+        [_full_page, _stamp, _code_picture],
+        [_full_page, _title, _code_picture],
+        [_small_scan, _stamp],
+        [_full_page, _typed],
+    ],
+    ids=["stamp", "code-after-it", "across-the-sheet", "small-scan", "short"],
+)
+def test_the_stamped_sheets_behind_typed_pages_are_sent_as_pictures(
+    tmp_path: Path, sheet: list[Step], strategy: str
+) -> None:
+    """Defect: with as many typed pages as sheets the stamp was sent as the text of the sheets."""
+    source = _pdf(tmp_path / "scan.pdf", [_answer], [_answer], sheet, sheet)
+
+    texts = _bundled(source, strategy)
+
+    assert texts[0] and texts[1] and texts[2:] == ["", ""]
+
+
+@pytest.mark.parametrize("strategy", PICTURES)
 def test_the_title_on_a_reports_cover_is_no_stamp(tmp_path: Path, strategy: str) -> None:
-    source = _pdf(tmp_path / "report.pdf", [_full_page, _stamp], [_stamp, _figure])
+    source = _pdf(tmp_path / "report.pdf", [_full_page, _title], [_stamp, _figure])
 
     assert _bundled(source, strategy) == [STAMP, STAMP]
+
+
+@pytest.mark.parametrize("strategy", PICTURES)
+def test_a_typed_page_keeps_its_text_when_a_hidden_line_goes(tmp_path: Path, strategy: str) -> None:
+    """Defect: a page typed on a background lost all its text for one line nobody sees."""
+    source = _pdf(tmp_path / "typed.pdf", [_full_page, _hidden, _answer], [_answer])
+
+    first, second = _bundled(source, strategy)
+
+    assert first == second and "Rad 14" in first
 
 
 def test_a_scan_with_scanner_text_counts_as_handwritten(tmp_path: Path) -> None:
@@ -286,7 +338,7 @@ def test_a_locked_pdf_is_left_alone(tmp_path: Path) -> None:
 def test_a_file_whose_text_cannot_be_taken_out_is_bundled_as_it_is(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden], [_full_page, _hidden])
+    source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden], [_answer])
     taken: list[int] = []
 
     def fails_on_the_second_page(page: Any, text: int) -> None:
@@ -302,7 +354,9 @@ def test_a_file_whose_text_cannot_be_taken_out_is_bundled_as_it_is(
     monkeypatch.setattr(scan_text_layer, "_remove_text", fails_on_the_second_page)
 
     with caplog.at_level("WARNING", logger=grading_bundle.logger.name):
-        assert _bundled(source, "multimodal") == [HIDDEN, HIDDEN]
+        first, second = _bundled(source, "multimodal")
+
+    assert first == HIDDEN and "Rad 14" in second
 
     assert taken == [0]
     assert "RuntimeError" in caplog.text and HIDDEN not in caplog.text
