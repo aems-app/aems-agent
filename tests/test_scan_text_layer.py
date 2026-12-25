@@ -264,6 +264,16 @@ def test_a_typed_page_keeps_its_text_when_a_hidden_line_goes(tmp_path: Path, str
     assert first == second and "Rad 14" in first
 
 
+def test_a_scan_that_begins_late_in_its_file_loses_the_scanners_text_too(tmp_path: Path) -> None:
+    """Such a file opens only under its .pdf name, also when its pages are looked at again."""
+    source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden, _typed])
+    source.write_bytes(b"X-Mail: y\r\n" * 460 + source.read_bytes())
+
+    (page,) = generate_bundle(source, strategy="smart")["pages"]
+
+    assert page["text"] == "" and page["image_base64"]
+
+
 def test_a_scan_with_scanner_text_counts_as_handwritten(tmp_path: Path) -> None:
     """The scanner's reading is long enough to pass for a typed page: no picture was sent."""
     source = _pdf(tmp_path / "scan.pdf", [_full_page, _hidden], [_full_page, _hidden])
