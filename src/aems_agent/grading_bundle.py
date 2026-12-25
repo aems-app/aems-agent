@@ -20,7 +20,7 @@ import fitz  # PyMuPDF
 from PIL import Image
 
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
-from aems_agent.scan_text_layer import remove_scan_text_layer, stamped_sheets, whole_page_dpi
+from aems_agent.scan_text_layer import remove_scan_text_layer, sheets_without_text, whole_page_dpi
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +114,7 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-3"
+_PAGE_READING = "scan-text-4"
 # The modes that send a picture of a page. In every other mode the text is all the server gets.
 _PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 
@@ -164,8 +164,8 @@ def _held_bundle(
     return bundle
 
 
-def _without_scanner_text(doc: Any, content: bytes) -> tuple[Any, frozenset[int]]:
-    """``doc`` without the text a scanner put behind a scan, and those pages, counted from 1.
+def _without_scanner_text(doc: Any, content: bytes) -> Any:
+    """``doc`` without the text a scanner put behind a scan.
 
     A failure here bundles the file as it is: the layer is a flaw in it, not a reason to stop.
     """
@@ -175,10 +175,10 @@ def _without_scanner_text(doc: Any, content: bytes) -> tuple[Any, frozenset[int]
         logger.warning("The scanner's text could not be removed (%s)", type(exc).__name__)
         unchanged = fitz.open(stream=content)
         doc.close()
-        return unchanged, frozenset()
+        return unchanged
     if pages:
         logger.info("Bundled without the scanner's text on pages %s", pages)
-    return doc, frozenset(pages)
+    return doc
 
 
 def _page_text(page: Any, scans: frozenset[int]) -> str:
@@ -254,8 +254,8 @@ def generate_bundle(
         # its answer counts as not handed in on the server.
         scans: frozenset[int] = frozenset()
         if strategy in _PICTURE_STRATEGIES:
-            doc, scans = _without_scanner_text(doc, content)
-            scans |= stamped_sheets(doc)
+            doc = _without_scanner_text(doc, content)
+            scans = sheets_without_text(doc)
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
