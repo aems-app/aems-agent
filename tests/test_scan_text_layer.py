@@ -17,6 +17,7 @@ from aems_agent.grading_bundle import generate_bundle
 
 HIDDEN = "Uppgift 1 Jamvikt ger N1 sln30 - N2 = O och sedan foljer M = F L / 4 samt svar"
 SEEN = "Inkommet 2026-01-12"
+STAMP = "Tentamen 2026-01-12  Kod 0042-ABC  Inskannad av tentamensservice, blad 1"
 PICTURES = ["multimodal", "smart"]  # the modes that send a picture of a page
 
 Step = Callable[[Any], None]
@@ -54,6 +55,10 @@ def _large_figure(page: Any) -> None:
 
 def _typed(page: Any) -> None:
     page.insert_text((80, 80), SEEN)
+
+
+def _stamp(page: Any) -> None:
+    page.insert_text((80, 80), STAMP)
 
 
 def _text_box(page: Any) -> None:
@@ -161,6 +166,40 @@ def test_pure_ocr_sends_a_scan_with_the_scanners_text(
     assert [page["text"] for page in bundle["pages"]] == _as_it_is(source)
     assert all(HIDDEN in page["text"] for page in bundle["pages"])
     assert all(page["images"] == [] and not page["needs_ocr"] for page in bundle["pages"])
+
+
+@pytest.mark.parametrize("strategy", PICTURES)
+@pytest.mark.parametrize("seen", [_typed, _stamp, _text_box], ids=["short", "long", "text-box"])
+def test_a_stamped_scan_is_sent_as_its_picture_alone(
+    tmp_path: Path, seen: Step, strategy: str
+) -> None:
+    """Defect: a scan sent with its printed stamp as the text of the page.
+
+    The server reads a page from its picture only when the page comes with a picture and no
+    text (AEMS grading/prepared_page_routing.py, image_only_prepared_pages). With the stamp as
+    its text the page passed for a typed one: no task was found in it and the booklet was refused.
+    """
+    assert len(STAMP) >= grading_bundle._MIN_TEXT_LENGTH > len(SEEN)
+    sheet = [_full_page, _hidden, seen]
+    source = _pdf(tmp_path / "scan.pdf", sheet, sheet)
+
+    bundle = generate_bundle(source, strategy=strategy)
+
+    assert bundle["metadata"]["has_handwriting"] is True
+    for page in bundle["pages"]:
+        assert page["text"] == ""
+        assert page["images"] == [page["image_base64"]] and page["image_base64"]
+        assert page["needs_ocr"] and page["has_handwriting"]
+
+
+@pytest.mark.parametrize("strategy", PICTURES)
+def test_a_stamped_scan_without_scanner_text_is_bundled_as_it_is(
+    tmp_path: Path, strategy: str
+) -> None:
+    """Nothing was taken out of this file, so nothing says its text is only a stamp."""
+    source = _pdf(tmp_path / "scan.pdf", [_full_page, _stamp])
+
+    assert _bundled(source, strategy) == [STAMP]
 
 
 def test_a_scan_with_scanner_text_counts_as_handwritten(tmp_path: Path) -> None:
