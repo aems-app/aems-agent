@@ -50,6 +50,22 @@ def integrity_cases() -> tuple[tuple[str, bytes, str | None], ...]:
         ("cut-update-last-object", updated[: updated.rindex(b"endobj") + 6], "cut_off"),
         ("cut-update-before-its-index", updated[: updated.rindex(b"startxref")], "cut_off"),
         ("mail-behind-the-end", healthy + b"\r\n--boundary--\r\n" + bytes(64), None),
+        # Words behind a whole file that name an object are no object: the server grades these.
+        ("words-naming-an-object", healthy + b"\nsee 1 0 obj for details\n", None),
+        (
+            "report-naming-two-objects",
+            healthy + b"\nScan report:\n1 0 obj for details, 2 0 obj was read\n",
+            None,
+        ),
+        ("words-behind-an-object-number", healthy + b"\n7 0 obj lives here\n", None),
+        ("object-begun-behind-the-end", healthy + b"\n99 0 obj\n<<", "cut_off"),
+        ("object-number-behind-the-end", healthy + b"\n99 0 obj", "cut_off"),
+        ("object-word-cut-behind-the-end", healthy + b"\n99 0 obj\ntru", "cut_off"),
+        (
+            "object-behind-words-naming-one",
+            healthy + b"\nsee 1 0 obj for details\n99 0 obj\n<< >>\nendobj\n",
+            "cut_off",
+        ),
         ("repaired", before_xref, None),
         ("unfinished-object", before_xref[: before_xref.rindex(b"endobj")], "cut_off"),
         (
