@@ -20,7 +20,7 @@ import fitz  # PyMuPDF
 from PIL import Image
 
 from aems_agent.grader_orders import orders_the_grader
-from aems_agent.invisible_text import text_a_reader_sees
+from aems_agent.invisible_text import is_the_picture_of_a_paper, text_a_reader_sees
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
 from aems_agent.scan_text_layer import (
     remove_scan_text_layer,
@@ -121,7 +121,7 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-6"
+_PAGE_READING = "scan-text-7"
 # The modes that send a picture of a page. In every other mode the text is all the server gets.
 _PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 
@@ -137,8 +137,8 @@ def get_cache_key(
     """Build a cache key from source bytes, suffix and request parameters."""
     digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
     # The last part names how pages are read: a bundle kept by an agent that read them another
-    # way (with the scanner's text of a scan, with words no reader can see, or without a look
-    # for an order to the grader) is made again.
+    # way (with the scanner's text of a scan, with words no reader can see, without a look for
+    # an order to the grader, or without every word of a page beside its picture) is made again.
     params = f"{strategy}:{dpi}:{max_pages}:{_PAGE_READING}"
     raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -229,16 +229,39 @@ def _orders_to_the_grader(doc: Any, scans: frozenset[int], pages_sent: int) -> l
         return []
 
 
-def _page_text(page: Any, scans: frozenset[int]) -> str:
+def _page_text(page: Any, scans: frozenset[int], with_pictures: bool) -> str:
     """The text sent for the page: none for a scan, which goes out as its picture.
 
     What is left on a scan is a stamp or a header. The server reads a page from its picture
     only when no text comes with it; with the stamp as its text the page passes for a typed one.
     A typed page goes out without the words no reader can see, as AEMS reads it.
+
+    In a mode that sends no picture, the picture of a paper keeps what the scanner read on it,
+    however it is written: left out, the page would go out empty and count as not handed in.
     """
     if page.number + 1 in scans:
         return ""
-    return text_a_reader_sees(page)
+    seen = text_a_reader_sees(page)
+    if (
+        with_pictures
+        or len(seen.strip()) >= _MIN_TEXT_LENGTH
+        or not is_the_picture_of_a_paper(page)
+    ):
+        return seen
+    return str(page.get_text("text"))
+
+
+def _every_word(page: Any, scans: frozenset[int], sent: str) -> Optional[str]:
+    """Every word of the page, when some were left out of the text ``sent`` for it; else None.
+
+    AEMS checks the mask over a name on the picture of a page against the words of the page. A
+    white heading on a photo is left out of the text, and everybody reads it on the picture. A
+    scan whose text is taken away has only the scanner's reading, which names nothing here.
+    """
+    if page.number + 1 in scans:
+        return None
+    words = str(page.get_text("text"))
+    return words if words != sent else None
 
 
 def generate_bundle(
@@ -309,7 +332,8 @@ def generate_bundle(
 
         # Before words are left out of the text that is sent.
         orders = _orders_to_the_grader(doc, scans, pages_to_process)
-        texts = [_page_text(doc[i], scans) for i in range(pages_to_process)]
+        with_pictures = strategy in _PICTURE_STRATEGIES
+        texts = [_page_text(doc[i], scans, with_pictures) for i in range(pages_to_process)]
 
         pages: List[Dict[str, Any]] = []
         handwriting_pages = 0
@@ -428,6 +452,9 @@ def generate_bundle(
                 page_data["image_base64"] = encoded_image
                 # Compatibility alias for consumers that expect a plural image list.
                 page_data["images"] = [encoded_image]
+                every_word = _every_word(page, scans, text)
+                if every_word is not None:
+                    page_data["all_text"] = every_word
             else:
                 page_data["images"] = []
 

@@ -556,12 +556,20 @@ class _Look:
     def is_off_pictures(self, box: _Box) -> bool:
         return self._ask(lambda drawn: drawn.is_off_pictures(box))
 
+    def is_sheet(self) -> bool:
+        return self._ask(lambda drawn: drawn._is_sheet)
+
 
 def _span_text(span: Any) -> str:
     text = span.get("text")
     if text is None:
         return "".join(char.get("c", "") for char in span.get("chars") or [])
     return str(text)
+
+
+def is_the_picture_of_a_paper(page: Any) -> bool:
+    """Whether the words of the page lie on its pictures as a scanner's do. In doubt they do not."""
+    return _Look(page).is_sheet()
 
 
 def _is_near(colour: _Colour, *, white: bool) -> bool:
