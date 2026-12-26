@@ -9,6 +9,7 @@ out of the document held in memory. The file on disk is never written.
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from hashlib import sha256
 from typing import Any
 
@@ -16,6 +17,12 @@ import fitz
 
 # The share of a page its pictures fill on a scanned sheet.
 _SCAN_PICTURE_SHARE = 0.8
+# The note to the teacher takes nothing away, so it also looks at a scan with wide margins.
+_NOTED_PICTURE_SHARE = 0.4
+# What ``get_texttrace`` calls text in the invisible mode.
+_NOT_DRAWN = 3
+# Of 255: a rest of opacity that no reader sees.
+_UNSEEN_ALPHA = 25
 _CHECK_DPI = 72
 # A scanning service types course, date, code and page number on a sheet, often on paper left free
 # beside a smaller picture. With less text a sheet is no page of text for AEMS.
@@ -27,6 +34,34 @@ _STAMP_SAME_WORDS = 0.6
 _WHOLE_PAGE_MAX_SIDE_PX = 10_000
 
 
+def _turn_of(page: Any) -> tuple[float, float, float, float, float, float]:
+    """How a place on the page before it is turned lies on the drawn page.
+
+    The shift is taken from the size of the drawn page. ``rotation_matrix`` takes it from the page
+    without its unit (/UserUnit), which points beside a turned page that has one.
+    """
+    a, b, c, d, _, _ = page.rotation_matrix
+    width, height = float(page.rect.width), float(page.rect.height)
+    if abs(b) > 0.5:
+        width, height = height, width
+    return (
+        a,
+        b,
+        c,
+        d,
+        max(0.0, -a * width) + max(0.0, -c * height),
+        max(0.0, -b * width) + max(0.0, -d * height),
+    )
+
+
+def _unturned(page: Any) -> Any:
+    """The page before it is turned: what is on it is placed there.
+
+    Also for a page with a unit of its own (/UserUnit), where ``derotation_matrix`` points beside it.
+    """
+    return page.rect * ~fitz.Matrix(*_turn_of(page))
+
+
 def _last_picture_of_a_sheet(
     page: Any, log: list[Any], share: float = _SCAN_PICTURE_SHARE
 ) -> int | None:
@@ -34,7 +69,7 @@ def _last_picture_of_a_sheet(
     if not page.get_images():
         return None
     pictures = [at for at, (kind, _) in enumerate(log) if kind.startswith(("fill-im", "clip-im"))]
-    boxes = (fitz.Rect(log[at][1]) & page.rect * page.derotation_matrix for at in pictures)
+    boxes = (fitz.Rect(log[at][1]) & _unturned(page) for at in pictures)
     filled = sum(box.width * box.height for box in boxes if not box.is_empty)
     if filled < share * page.rect.width * page.rect.height:
         return None
@@ -52,7 +87,7 @@ def _is_scanned_sheet_with_text(page: Any) -> bool:
 
 
 def _in_the_margins(page: Any, words: list[Any]) -> bool:
-    paper = page.rect * page.derotation_matrix
+    paper = _unturned(page)
     side, end = _STAMP_MARGIN * paper.width, _STAMP_MARGIN * paper.height
     return all(
         right <= paper.x0 + side
@@ -116,7 +151,7 @@ def _places_to_clear(page: Any) -> list[Any]:
     # Both are places on the unturned page.
     boxes = [note.rect for note in page.annots(types=(fitz.PDF_ANNOT_FREE_TEXT,))]
     if not boxes:
-        return [page.rect * page.derotation_matrix]
+        return [_unturned(page)]
     texts = [fitz.Rect(at) for kind, at in page.get_bboxlog() if kind.endswith("-text")]
     return [text for text in texts if not any(text.intersects(box) for box in boxes)]
 
@@ -180,38 +215,78 @@ def _pages_with_their_own_picture(document: Any) -> set[int]:
     return {number for number, picture in largest.items() if times[picture] == 1}
 
 
-def _lies_on_the_pictures(page: Any) -> bool:
-    """Whether most words stand on a picture; the caption of a large figure stands beside it."""
-    pictures = [
-        fitz.Rect(at) for kind, at in page.get_bboxlog() if kind.startswith(("fill-im", "clip-im"))
+def _pictures(log: list[Any]) -> list[tuple[int, Any]]:
+    """Each picture in the drawing order ``log``: where in the order, and its place."""
+    return [
+        (at, fitz.Rect(box))
+        for at, (kind, box) in enumerate(log)
+        if kind.startswith(("fill-im", "clip-im"))
     ]
-    words = [fitz.Rect(word[:4]) for word in page.get_text("words")]
-    middles = [(word.tl + word.br) / 2 for word in words]
+
+
+def _middle(box: Any) -> Any:
+    return (box.tl + box.br) / 2
+
+
+def _lies_on_the_pictures(page: Any, log: list[Any]) -> bool:
+    """Whether most words stand on a picture; the caption of a large figure stands beside it."""
+    pictures = [box for _, box in _pictures(log)]
+    middles = [_middle(fitz.Rect(word[:4])) for word in page.get_text("words")]
     return 2 * sum(any(at in box for box in pictures) for at in middles) > len(middles)
 
 
-def typed_over_pictures(document: Any, scans: frozenset[int]) -> list[int]:
+def _is_hidden_on_the_pictures(page: Any, log: list[Any]) -> bool:
+    """Whether most letters on the pictures are not seen: not drawn, clear, or under a picture.
+
+    A scanner hides what it read from the sheet. The labels of a figure are drawn on it.
+    """
+    pictures = _pictures(log)
+    hidden = seen = 0
+    for text in page.get_texttrace():
+        middle = _middle(fitz.Rect(text["bbox"]))
+        under = [at for at, box in pictures if middle in box]
+        if not under:
+            continue
+        if (
+            text["type"] == _NOT_DRAWN
+            or 255 * text["opacity"] <= _UNSEEN_ALPHA
+            or text["seqno"] < max(under)
+        ):
+            hidden += len(text["chars"])
+        else:
+            seen += len(text["chars"])
+    return hidden > seen
+
+
+def _is_a_scan_with_text(page: Any) -> bool:
+    """Whether the text of the page lies on pictures as a scanner's does.
+
+    On a whole sheet every text counts. A smaller picture with typed words on it is a figure
+    with labels, so there only hidden text counts.
+    """
+    log = page.get_bboxlog()
+    if _last_picture_of_a_sheet(page, log, _NOTED_PICTURE_SHARE) is None:
+        return False
+    if not _lies_on_the_pictures(page, log):
+        return False
+    return _last_picture_of_a_sheet(page, log) is not None or _is_hidden_on_the_pictures(page, log)
+
+
+def typed_over_pictures(document: Any, texts: Mapping[int, str]) -> list[int]:
     """The pages, from 1, whose text is sent as typed although it lies on a picture of the page.
 
-    The same rule as AEMS's: empty unless pictures fill most pages of the file and most of its
-    text is such text, a scan whose text is written in a way this module does not know. One such
-    page in a longer file is a cover. ``scans`` are the pages that are sent without their text.
+    The same rule as AEMS's. They are a scan whose text is written in a way this module does not
+    know, or whose picture leaves wide margins. Each page is judged by itself: such sheets can
+    follow typed pages. One such page in a longer file is a cover. A figure with typed labels on
+    it is not such a sheet. ``texts`` is what is sent as the text of each page, by its number:
+    nothing for a sheet that goes out as its picture, and no words that are left out.
     """
-    typed = [
-        page.number
-        for page in document
-        if page.number + 1 not in scans and len(page.get_text("text").strip()) >= _LEAST_TEXT
-    ]
-    least = min(2, len(document))
-    if len(typed) < least:
-        return []
-    filled = {
-        number
-        for number in _pages_with_their_own_picture(document)
-        if _last_picture_of_a_sheet(document[number], document[number].get_bboxlog()) is not None
-    }
+    own_picture = _pages_with_their_own_picture(document)
     found = [
-        number for number in typed if number in filled and _lies_on_the_pictures(document[number])
+        number
+        for number, text in sorted(texts.items())
+        if len(text.strip()) >= _LEAST_TEXT
+        and number - 1 in own_picture
+        and _is_a_scan_with_text(document[number - 1])
     ]
-    is_a_scan = 2 * len(filled) > len(document) and 2 * len(found) > len(typed)
-    return [number + 1 for number in found] if is_a_scan and len(found) >= least else []
+    return found if len(found) >= min(2, len(document)) else []
