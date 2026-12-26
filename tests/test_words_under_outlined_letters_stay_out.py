@@ -27,6 +27,15 @@ Defect class: BLACK WORDS DRAWN AS AN OUTLINE WERE READ UNDER THE BOX THAT COVER
 
 Whether a text lies under a box was asked from the place of its filled letters in the drawing
 order. Words that are only an outline had no such place and counted as drawn after every box.
+
+Defect class: WORDS NOBODY CAN SEE REACHED THE MODEL UNDER DRAWN SHAPES WHOSE FONT HAS A SUBSET TAG (1226H-READING-1).
+
+A font of drawn shapes was known by the name it gives itself. A program for charts writes that
+name with a subset tag, six characters and a plus sign, and the drawing order gives the name
+without it. So a row of blocks in such a font was no paint, and the white words under it were read.
+The name without its tag is also that of every ordinary font of the same family on the page, and
+the numbers of a dense chart are drawn shapes that run into each other. Letters known by that name
+only therefore count as paint where the drawn page shows none of the ink under them.
 """
 
 from collections.abc import Callable
@@ -43,6 +52,8 @@ from tests.test_typed_page_read_as_the_server import (
 
 # In the colours of a content stream: fill, then outline.
 _WHITE, _DARK, _BLACK = "1 1 1 rg 1 1 1 RG", "0.1 0.2 0.6 rg 0.1 0.2 0.6 RG", "0 g 0 G"
+# A grey that everybody tells from paper.
+_PALE = "0.8 g 0.8 G"
 _BAR = "q 0.1 0.3 0.7 rg 60 636 340 21 re f Q\n"
 _TALL_BAR = "q 0.1 0.3 0.7 rg 60 600 340 80 re f Q\n"
 # Letters that reach under their line: the outline of these reaches furthest down.
@@ -156,6 +167,22 @@ ROWS: dict[str, Draw] = {
     "drawn shapes in a font with a long name": _shapes(f"/Name /{'Avenir' * 9}"),
     "drawn shapes in a font written into the page": _shapes("/Name /Arial", is_apart=False),
     "drawn shapes in a font without a name written into the page": _shapes(is_apart=False),
+    "drawn shapes in a font with a subset tag": _shapes("/Name /ABCDEF+Arial"),
+    "drawn shapes in a font named as a program for charts names it": _shapes(
+        "/Name /OHMIUF+DejaVuSans /BaseFont /OHMIUF+DejaVuSans"
+    ),
+    "drawn shapes in a font with a tag of small letters and digits": _shapes("/Name /ab12cd+Arial"),
+    "drawn shapes in a font with a tag and a long name": _shapes(f"/Name /ABCDEF+{'Avenir' * 9}"),
+    "drawn shapes in a font with a tag and nothing after it": _shapes("/Name /ABCDEF+"),
+    "drawn shapes in a font with a tag written into the page": _shapes(
+        "/Name /ABCDEF+Arial", is_apart=False
+    ),
+    "drawn shapes below the line of their letters in a font with a subset tag": _shapes(
+        "/Name /ABCDEF+Arial", shape=_BLOCK_BELOW, base=658
+    ),
+    "pale drawn shapes in a font with a subset tag": lambda page: _shapes("/Name /ABCDEF+Arial")(
+        page
+    ).replace(_DARK, _PALE),
 }
 
 
@@ -333,6 +360,46 @@ def test_the_header_cells_of_a_table_are_read_above_a_row_in_bold(
 @pytest.mark.parametrize("rotation", [0, 90])
 def test_a_header_in_drawn_shapes_is_read_above_a_row_of_them(rotation: int) -> None:
     assert "aaaa aaa" in _read(_page(_in_shapes, rotation))
+
+
+_TAGGED = "/Name /OHMIUF+DejaVuSans"
+_SHAPES = "aaaaaaa"
+
+
+def _shapes_that_run_into_each_other(names: str, start: float = 107.5) -> Draw:
+    """White drawn shapes on a bar and, written after them, dark ones that begin on the last white one.
+
+    The numbers of a dense chart stand so. Each shape stays inside the box of its letter. The
+    middle half of the last white letter ends at 110.5 points.
+    """
+
+    def _draw(page: Any) -> str:
+        _drawn_font(page, _SMALL_SHAPE, names)
+        white = f"q BT /T3 12 Tf {_WHITE} 70 640 Td ({_SHAPES}) Tj ET Q\n"
+        return _BAR + white + f"q BT /T3 12 Tf {_BLACK} {start} 640 Td (aa) Tj ET Q\n"
+
+    return _draw
+
+
+# White drawn shapes that everybody sees, beside later ones of a font with a subset tag.
+SEEN_WITH_A_TAGGED_FONT: dict[str, Draw] = {
+    "white drawn shapes that later ones of a font with a subset tag run into": (
+        _shapes_that_run_into_each_other(_TAGGED)
+    ),
+    "white drawn shapes that later ones of such a font reach by less than a pixel": (
+        _shapes_that_run_into_each_other(_TAGGED, start=110.3)
+    ),
+}
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize(
+    "draw", SEEN_WITH_A_TAGGED_FONT.values(), ids=SEEN_WITH_A_TAGGED_FONT.keys()
+)
+def test_white_drawn_shapes_are_read_when_later_ones_of_a_tagged_font_run_into_them(
+    draw: Draw, rotation: int
+) -> None:
+    assert _SHAPES in _read(_page(draw, rotation))
 
 
 _COVER = "q 1 g 60 630 300 30 re f Q\n"
