@@ -3,11 +3,13 @@
 """A typed page is bundled with the words AEMS grades when it reads the file itself.
 
 The same rule and the same thresholds as get_page_text_excluding_invisible in AEMS's
-pdf/invisible_text.py (release 17); a change there belongs here too. Two things are left out.
+pdf/invisible_text.py (release 18); a change there belongs here too. Two things are left out.
 
 Words in the colour of what is behind them: white ones wherever they stand, and black ones on
 black. A black or white word that is drawn in clear contrast to the colour beside its letters is
-kept: a bold heading, the white header of a coloured table row.
+kept: a bold heading, the white header of a coloured table row. A white word is not kept when
+something was painted over its letters after them, and nothing is kept for this on a page that is
+the picture of a paper (most of its words lie on its pictures) or where the word touches a picture.
 
 Words that cannot be seen on the drawn page: in the invisible mode or almost without opacity, in
 the colour of what is behind them, under opaque boxes or a blank picture, or in type too small to
@@ -18,7 +20,7 @@ ink, no invisible text of a scanned page, and nothing with ink in its place is l
 import logging
 import math
 from functools import cached_property
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import fitz
 
@@ -58,6 +60,8 @@ _LETTER_BAND = 0.2
 _GROUND_SHARE = 0.55
 # More areas over one text than this are not compared; the text then stays.
 _MAX_COVERS = 64
+# In points: paint this near the middle part of the letters lies on it in the drawn page.
+_PAINT_MARGIN = 1.0
 # The small drawing, and one sharp enough to show the strokes of small type.
 _BACKGROUND_SAMPLE_DPI = 36
 _SHARP_DPI = 200
@@ -65,6 +69,23 @@ _SHARP_DPI = 200
 _LETTERS = fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
 
 _Box = Tuple[float, float, float, float]
+_Turn = Tuple[float, float, float, float, float, float]
+
+
+class _Drawing(NamedTuple):
+    """A drawn page with its sizes as plain numbers: a pixmap is slow to ask, and the loops ask often."""
+
+    samples: bytes
+    width: int
+    height: int
+    stride: int
+    n: int
+
+
+def _drawing(pixmap: Any) -> _Drawing:
+    return _Drawing(pixmap.samples, pixmap.width, pixmap.height, pixmap.stride, pixmap.n)
+
+
 _Colour = Tuple[int, int, int]
 
 
@@ -144,12 +165,50 @@ def _is_speck(span: Any) -> bool:
     )
 
 
-def _turned(page: Any, box: _Box) -> _Box:
-    """Text boxes are given for the page before it is turned; the pixels are those after."""
-    a, b, c, d, e, f = page.rotation_matrix
+def _turn_of(page: Any) -> _Turn:
+    """How a place on the page before it is turned lies on the drawn page.
+
+    The shift is taken from the size of the drawn page. ``rotation_matrix`` takes it from the page
+    without its unit (/UserUnit), which points beside a turned page that has one.
+    """
+    a, b, c, d, _, _ = page.rotation_matrix
+    width, height = float(page.rect.width), float(page.rect.height)
+    if abs(b) > 0.5:
+        width, height = height, width
+    return (
+        a,
+        b,
+        c,
+        d,
+        max(0.0, -a * width) + max(0.0, -c * height),
+        max(0.0, -b * width) + max(0.0, -d * height),
+    )
+
+
+def _turned_by(turn: _Turn, box: _Box) -> _Box:
+    a, b, c, d, e, f = turn
     xs = [a * x + c * y + e for x in box[::2] for y in box[1::2]]
     ys = [b * x + d * y + f for x in box[::2] for y in box[1::2]]
     return (min(xs), min(ys), max(xs), max(ys))
+
+
+def _turned(page: Any, box: _Box) -> _Box:
+    """Text boxes are given for the page before it is turned; the pixels are those after."""
+    return _turned_by(_turn_of(page), box)
+
+
+def _middle_part(letter: _Box, upright: bool) -> _Box:
+    """The part of a letter's box in the middle of the height of its line."""
+    left, top, right, bottom = letter
+    margin = (1 - _LETTER_BAND) / 2
+    if upright:
+        return (left, top + margin * (bottom - top), right, bottom - margin * (bottom - top))
+    return (left + margin * (right - left), top, right - margin * (right - left), bottom)
+
+
+def _place(origin: Any) -> Tuple[float, float]:
+    """Where a letter starts, as the text of a page and its drawing order both name it."""
+    return (round(origin[0], 1), round(origin[1], 1))
 
 
 def _cover(covers: List[_Box], box: _Box) -> bool:
@@ -163,10 +222,10 @@ def _cover(covers: List[_Box], box: _Box) -> bool:
     )
 
 
-def _spread(pixmap: Any, area: Tuple[int, int, int, int]) -> int:
+def _spread(drawing: _Drawing, area: Tuple[int, int, int, int]) -> int:
     """The largest difference in one colour channel among the pixels of ``area``, which is not empty."""
     left, top, right, bottom = area
-    samples, n, stride = pixmap.samples, pixmap.n, pixmap.stride
+    samples, n, stride = drawing.samples, drawing.n, drawing.stride
     spreads = []
     for channel in range(n):
         rows = [
@@ -187,6 +246,9 @@ class _DrawnPage:
         ]
         self._pictures = [(at, box) for at, (kind, box) in enumerate(self._log) if "image" in kind]
         self._fills = [(at, box) for at, (kind, box) in enumerate(self._log) if kind == "fill-path"]
+        # Everything that is painted and is no text.
+        self._paints = [(at, box) for at, (kind, box) in enumerate(self._log) if "text" not in kind]
+        self._others: Dict[float, List[_Box]] = {}
         area = float(page.rect.width) * float(page.rect.height)
         pictured = sum((box[2] - box[0]) * (box[3] - box[1]) for _at, box in self._pictures)
         self._mostly_pictures = pictured >= _SCAN_SHARE * area
@@ -199,8 +261,31 @@ class _DrawnPage:
         )
 
     @cached_property
-    def _pixmap(self) -> Any:
-        return self._page.get_pixmap(dpi=_BACKGROUND_SAMPLE_DPI, alpha=False)
+    def _small(self) -> _Drawing:
+        return _drawing(self._page.get_pixmap(dpi=_BACKGROUND_SAMPLE_DPI, alpha=False))
+
+    @cached_property
+    def _turn(self) -> _Turn:
+        return _turn_of(self._page)
+
+    @cached_property
+    def _is_sheet(self) -> bool:
+        """Whether the page is the picture of a paper: at least half of its words lie on its pictures.
+
+        A scanner writes what it read on the picture of the sheet. The words of a report page lie
+        beside its figure, however large the figure is.
+        """
+        if not self._mostly_pictures:
+            return False
+        middles = [
+            ((left + right) / 2, (top + bottom) / 2)
+            for left, top, right, bottom, *_ in self._page.get_text("words")
+        ]
+        on_pictures = sum(
+            any(_contains(picture, (x, y, x, y)) for _at, picture in self._pictures)
+            for x, y in middles
+        )
+        return 2 * on_pictures >= len(middles)
 
     @cached_property
     def _blank_pictures(self) -> List[Tuple[int, _Box]]:
@@ -229,9 +314,9 @@ class _DrawnPage:
         ) and self._is_blank(box)
 
     def is_off_pictures(self, box: _Box) -> bool:
-        """Whether ``box`` is beside the pictures of a page that is no scan and no large photo."""
-        return not self._mostly_pictures and not any(
-            _touches(box, picture) for _at, picture in self._pictures
+        """Whether ``box`` is beside the pictures of a page that is not the picture of a paper."""
+        return not any(_touches(box, picture) for _at, picture in self._pictures) and not (
+            self._is_sheet
         )
 
     def shows(self, span: Any, upright: bool) -> bool:
@@ -240,38 +325,84 @@ class _DrawnPage:
         The colour is looked for beside the letters, not under them: there it is their own ink. It
         does not count where another text stands, whose strokes would pass for a coloured ground, and it
         must fill most of the place, which the lines of a drawing do not. One letter may lean over the
-        next, but not two in a row: then a part of the text is not seen.
+        next, but not two in a row: then a part of the text is not seen. What is painted over the
+        letters after them is no ground either, and almost clear letters are not seen on any.
         """
         box = _extract_span_bbox(span)
-        if box is None or not self.is_off_pictures(box) or not self._contrast(box):
+        if (
+            box is None
+            or span.get("alpha", 255) <= _UNSEEN_ALPHA
+            or not self.is_off_pictures(box)
+            or not self._contrast(box)
+        ):
             return False
-        ink = _luminance(color_to_rgb(span.get("color")))
+        colour = color_to_rgb(span.get("color"))
+        ink = _luminance(colour)
         chars = [char for char in span.get("chars") or [] if char["c"].strip()]
         letters = [char for char in chars if char["c"].isalnum()] or chars
-        if self._other_share([letter["bbox"] for letter in letters], ink) < _GROUND_SHARE:
+        parts = [_middle_part(letter["bbox"], upright) for letter in letters]
+        # Dark words under a hatching are seen in its gaps; light ones are not told from the paper.
+        if not letters or (max(colour) > _DARK_TEXT and self._is_painted_over(letters, parts)):
+            return False
+        is_other = bytes(abs(value - ink) >= _SEEN_CONTRAST for value in range(256))
+        is_ink = bytes(abs(value - ink) < _INK_CONTRAST for value in range(256))
+        if self._other_share([letter["bbox"] for letter in letters], is_other) < _GROUND_SHARE:
             return False
         others = self._other_ink(box, ink)
-        seen = [self._stands_out(letter["bbox"], ink, upright, others) for letter in letters]
+        seen = [self._stands_out(part, upright, others, is_other, is_ink) for part in parts]
         return any(seen) and all(one or other for one, other in zip(seen, seen[1:]))
 
     @cached_property
-    def _grey(self) -> Tuple[Any, bytes]:
-        dpi = _page_dpi(self._page, _SHARP_DPI)
-        pixmap = self._page.get_pixmap(dpi=dpi, colorspace="gray", alpha=False)
-        return pixmap, pixmap.samples
+    def _drawn_at(self) -> Dict[Tuple[float, float], int]:
+        """For the place where a letter starts: where in the drawing order the first one there comes."""
+        first: Dict[Tuple[float, float], int] = {}
+        for text in self._page.get_texttrace():
+            for _code, _glyph, origin, _box in text["chars"]:
+                first.setdefault(_place(origin), text["seqno"])
+        return first
 
-    def _other_share(self, boxes: List[_Box], ink: float) -> float:
+    def _is_painted_over(self, letters: List[Any], parts: List[_Box]) -> bool:
+        """Whether something was painted on the middle part of the letters after them. In doubt it was.
+
+        What is painted there later lies over the letters and is no ground they stand on: the gaps
+        of a hatching, the rules of a table, the bars of a chart. A line under the words and the bar
+        of the next row lie beside the middle part. Other text is no paint: ``_other_ink`` has it.
+        The second letter of a ligature has no place of its own in the drawing order, so the
+        letters of a text are dated by the first of them.
+        """
+        area = (
+            min(part[0] for part in parts) - _PAINT_MARGIN,
+            min(part[1] for part in parts) - _PAINT_MARGIN,
+            max(part[2] for part in parts) + _PAINT_MARGIN,
+            max(part[3] for part in parts) + _PAINT_MARGIN,
+        )
+        painted = [at for at, paint in self._paints if _touches(area, paint)]
+        if not painted:
+            return False
+        places = (_place(letter["origin"]) for letter in letters)
+        drawn = [self._drawn_at[place] for place in places if place in self._drawn_at]
+        return not drawn or max(painted) > min(drawn)
+
+    @cached_property
+    def _sharp(self) -> Tuple[_Drawing, float]:
+        """The page in grey, sharp enough for the strokes of small type, and its pixels per point."""
+        dpi = _page_dpi(self._page, _SHARP_DPI)
+        sharp = _drawing(self._page.get_pixmap(dpi=dpi, colorspace="gray", alpha=False))
+        return sharp, sharp.width / float(self._page.rect.width)
+
+    def _other_share(self, boxes: List[_Box], is_other: bytes) -> float:
         """How much of the boxes is drawn in another colour than the ink."""
-        pixmap, samples = self._grey
-        scale = pixmap.width / self._page.rect.width
-        is_other = bytes(abs(value - ink) >= _SEEN_CONTRAST for value in range(256))
+        (samples, width, _height, stride, _n), scale = self._sharp
         other = total = 0
         for box in boxes:
-            left, top, right, bottom = (max(0, round(x * scale)) for x in _turned(self._page, box))
-            for start in range(top * pixmap.stride, bottom * pixmap.stride, pixmap.stride):
-                row = samples[start + left : start + min(right, pixmap.width)]
-                other += row.translate(is_other).count(1)
-                total += len(row)
+            left, top, right, bottom = (
+                max(0, round(x * scale)) for x in _turned_by(self._turn, box)
+            )
+            right = min(right, width)
+            rows = range(top * stride, bottom * stride, stride)
+            place = b"".join(samples[start + left : start + right] for start in rows)
+            other += place.translate(is_other).count(1)
+            total += len(place)
         return other / max(total, 1)
 
     @cached_property
@@ -288,46 +419,44 @@ class _DrawnPage:
 
     def _other_ink(self, box: _Box, ink: float) -> List[_Box]:
         """The letters in another colour that touch ``box``."""
-        return [
-            letter
-            for colour, letter in self._inked_letters
-            if abs(colour - ink) > _UNSEEN_CONTRAST and _touches(box, letter)
-        ]
+        if ink not in self._others:
+            self._others[ink] = [
+                letter
+                for colour, letter in self._inked_letters
+                if abs(colour - ink) > _UNSEEN_CONTRAST
+            ]
+        return [letter for letter in self._others[ink] if _touches(box, letter)]
 
-    def _stands_out(self, letter: _Box, ink: float, upright: bool, others: List[_Box]) -> bool:
-        pixmap, samples = self._grey
-        left, top, right, bottom = letter
-        margin = (1 - _LETTER_BAND) / 2
-        if upright:
-            top, bottom = (top + margin * (bottom - top), bottom - margin * (bottom - top))
-        else:
-            left, right = (left + margin * (right - left), right - margin * (right - left))
-        scale = pixmap.width / self._page.rect.width
-        box = _turned(self._page, (left, top, right, bottom))
+    def _stands_out(
+        self, part: _Box, upright: bool, others: List[_Box], is_other: bytes, is_ink: bytes
+    ) -> bool:
+        """Whether the ink is drawn in the middle part of a letter and the ground is seen beside it."""
+        (samples, width, height, stride, _n), scale = self._sharp
+        box = _turned_by(self._turn, part)
         x0, y0, x1, y1 = (side * scale for side in box)
         # One pixel more along the line: the paper beside a letter can start at the edge of its box.
-        lies = upright != (self._page.rotation % 180 == 90)
-        columns = range(max(0, math.floor(x0) - lies), min(pixmap.width, math.ceil(x1) + lies))
-        lines = range(max(0, math.floor(y0) - (not lies)), math.ceil(y1) + (not lies))
-        rows = [
-            [abs(samples[y * pixmap.stride + x] - ink) for x in columns]
-            for y in lines
-            if y < pixmap.height
-        ]
-        across = list(zip(*rows)) if lies else rows
-        if not any(min(line, default=255) < _INK_CONTRAST for line in across):
+        lies = upright != (abs(self._turn[1]) > 0.5)
+        first = max(0, math.floor(x0) - lies)
+        last = max(first, min(width, math.ceil(x1) + lies))
+        lines = range(max(0, math.floor(y0) - (not lies)), min(height, math.ceil(y1) + (not lies)))
+        rows = [samples[y * stride + first : y * stride + last] for y in lines]
+        if not any(1 in row.translate(is_ink) for row in rows):
             return False
         # The other letters in pixels along the line, with one more on each side for their soft edges.
         side = 0 if lies else 1
         taken = [
             (math.floor(other[side] * scale) - 1, math.ceil(other[side + 2] * scale) + 1)
-            for other in (_turned(self._page, one) for one in others)
+            for other in (_turned_by(self._turn, one) for one in others)
             if _touches(other, box)
         ]
-        first = columns.start if lies else lines.start
+        # Across the line of text: whether every pixel has the other colour.
+        ground = (
+            enumerate(map(min, zip(*(row.translate(is_other) for row in rows))), first)
+            if lies
+            else enumerate((0 not in row.translate(is_other) for row in rows), lines.start)
+        )
         return any(
-            min(line) >= _SEEN_CONTRAST and not any(start <= at < end for start, end in taken)
-            for at, line in enumerate(across, first)
+            clear and not any(start <= at < end for start, end in taken) for at, clear in ground
         )
 
     def _is_covered(self, box: _Box) -> bool:
@@ -353,8 +482,8 @@ class _DrawnPage:
         left, top, right, bottom = self._pixels(box)
         if left >= right or top >= bottom:
             return False
-        at = top * self._pixmap.stride + left * self._pixmap.n
-        place = bytes(self._pixmap.samples[at : at + 3])
+        at = top * self._small.stride + left * self._small.n
+        place = bytes(self._small.samples[at : at + 3])
         return bool(
             max(abs(ours - theirs) for ours, theirs in zip(colour, place)) <= _UNSEEN_CONTRAST
         )
@@ -366,28 +495,28 @@ class _DrawnPage:
         contrast = self._contrast(box)
         if contrast is None or contrast > _UNSEEN_CONTRAST:
             return False
-        turned = _turned(self._page, box)
-        sharp = self._page.get_pixmap(
-            dpi=_page_dpi(self._page, _SHARP_DPI), clip=turned, alpha=False
+        turned = _turned_by(self._turn, box)
+        sharp = _drawing(
+            self._page.get_pixmap(dpi=_page_dpi(self._page, _SHARP_DPI), clip=turned, alpha=False)
         )
         return _spread(sharp, (0, 0, sharp.width, sharp.height)) <= _UNSEEN_CONTRAST
 
     def _pixels(self, box: _Box) -> Tuple[int, int, int, int]:
         """The pixels of the small drawing under ``box``."""
         left, top, right, bottom = (
-            side * _BACKGROUND_SAMPLE_DPI / 72.0 for side in _turned(self._page, box)
+            side * _BACKGROUND_SAMPLE_DPI / 72.0 for side in _turned_by(self._turn, box)
         )
         return (
             max(0, math.floor(left)),
             max(0, math.floor(top)),
-            min(self._pixmap.width, math.ceil(right)),
-            min(self._pixmap.height, math.ceil(bottom)),
+            min(self._small.width, math.ceil(right)),
+            min(self._small.height, math.ceil(bottom)),
         )
 
     def _contrast(self, box: _Box) -> Optional[int]:
         """The largest difference of colour under ``box``; None outside the page."""
         left, top, right, bottom = area = self._pixels(box)
-        return None if left >= right or top >= bottom else _spread(self._pixmap, area)
+        return None if left >= right or top >= bottom else _spread(self._small, area)
 
 
 class _Look:

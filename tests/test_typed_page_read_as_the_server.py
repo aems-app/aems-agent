@@ -237,19 +237,12 @@ def _on_a_figure(page: Any) -> None:
     _write(page, _WHITE)
 
 
-def _beside_a_photo(page: Any) -> None:
-    _picture(page, (60, 300, 400, 700))
-    _bar(page, _BLUE, ROW)
-    _write(page, _WHITE)
-
-
 @pytest.mark.parametrize("rotation", [0, 90])
-@pytest.mark.parametrize("draw", [_on_a_figure, _beside_a_photo], ids=["on a figure", "by a photo"])
-def test_what_is_on_a_picture_or_by_a_large_photo_is_read_as_before(
-    draw: Draw, rotation: int
-) -> None:
-    """A scanner's own text can lie on or beside the picture, so such a page must not gain words."""
-    assert _WORDS not in _read(_page(draw, rotation))
+def test_what_is_on_a_picture_is_read_as_before(rotation: int) -> None:
+    """A scanner's own text lies on the picture of the sheet, so words there are not gained.
+
+    Words beside a large picture: test_words_beside_a_large_figure_are_read.py."""
+    assert _WORDS not in _read(_page(_on_a_figure, rotation))
 
 
 def test_a_black_bullet_and_a_leaning_white_heading_are_read() -> None:

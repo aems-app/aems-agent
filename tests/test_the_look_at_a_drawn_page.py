@@ -54,7 +54,9 @@ def test_a_turned_page_with_its_own_unit_is_looked_at_in_the_right_place(
     unit: float, rotation: int, crop: Any
 ) -> None:
     seen = _page(lambda page: (_bar(page, _BLUE, ROW), _write(page, _WHITE)), rotation, unit, crop)
-    hidden = _page(lambda page: (_bar(page, _BLACK, ROW), _write(page, _BLACK)), rotation, unit, crop)
+    hidden = _page(
+        lambda page: (_bar(page, _BLACK, ROW), _write(page, _BLACK)), rotation, unit, crop
+    )
     assert _WORDS in _read(seen)
     assert _WORDS in hidden.get_text() and _WORDS not in _read(hidden)
 
