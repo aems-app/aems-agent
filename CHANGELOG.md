@@ -22,13 +22,15 @@ The agent still uses API version `1.0.0` and grading bundle version `1`.
   table row are kept, also on a page with a large figure. White words under something that was
   painted after them (a filled box, a hatching, the bars of a chart) are left out. 0.5.6 left
   out white, tiny, covered and invisible words only. Pages kept from before are made again.
-  AEMS and the agent each hold the same test of 96 pages with the words both must read.
+  AEMS and the agent each hold the same test of 112 pages with the words both must read.
 - A page that goes out with its picture names every word on it (`all_text`) when some were
   left out of its text. AEMS compares the mask over a name on the picture with these words, so
   a name in a white heading on a photo stops the booklet as it did with 0.5.6. AEMS reads
   `all_text` from its next release on; an older AEMS ignores it, so that release of AEMS must
   be in place before this agent is given out. A scanned page whose text is taken away names
-  no words, as before.
+  no words, as before. New for typed reports: a name that is in the file but cannot be seen on
+  the page (under a black box, white on white) stops the booklet too, until the teacher has
+  answered about the page. 0.5.6 sent such a page.
 - With the grading mode "Pure OCR" a scanned page keeps what the scanner read on it, however
   that text is written. With white scanner text such a page would have reached AEMS empty.
   Hidden words of a typed page stay out in every mode.

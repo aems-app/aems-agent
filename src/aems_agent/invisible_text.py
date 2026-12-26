@@ -61,6 +61,10 @@ _GROUND_SHARE = 0.55
 # More areas over one text than this are not compared; the text then stays.
 _MAX_COVERS = 64
 # In points: paint this near the middle part of the letters lies on it in the drawn page.
+# The middle half of a letter along its line. The box of the next words begins on the edge of the
+# last letter before it. Paint that leaves this half of every letter free fills less of the letters
+# than _GROUND_SHARE.
+_LETTER_CORE = 0.5
 _PAINT_MARGIN = 1.0
 # The small drawing, and one sharp enough to show the strokes of small type.
 _BACKGROUND_SAMPLE_DPI = 36
@@ -197,13 +201,23 @@ def _turned(page: Any, box: _Box) -> _Box:
     return _turned_by(_turn_of(page), box)
 
 
-def _middle_part(letter: _Box, upright: bool) -> _Box:
-    """The part of a letter's box in the middle of the height of its line."""
+def _middle_part(letter: _Box, upright: bool, share: float = _LETTER_BAND) -> _Box:
+    """The part of a letter's box in the middle of the height of its line.
+
+    With ``upright`` turned round it is the part in the middle of the letter's width."""
     left, top, right, bottom = letter
-    margin = (1 - _LETTER_BAND) / 2
+    margin = (1 - share) / 2
     if upright:
         return (left, top + margin * (bottom - top), right, bottom - margin * (bottom - top))
     return (left + margin * (right - left), top, right - margin * (right - left), bottom)
+
+
+def _core(part: _Box, upright: bool) -> _Box:
+    """The middle half of a letter's middle part along the line, and what is close above and below."""
+    left, top, right, bottom = _middle_part(part, not upright, _LETTER_CORE)
+    if upright:
+        return (left, top - _PAINT_MARGIN, right, bottom + _PAINT_MARGIN)
+    return (left - _PAINT_MARGIN, top, right + _PAINT_MARGIN, bottom)
 
 
 def _place(origin: Any) -> Tuple[float, float]:
@@ -342,7 +356,9 @@ class _DrawnPage:
         letters = [char for char in chars if char["c"].isalnum()] or chars
         parts = [_middle_part(letter["bbox"], upright) for letter in letters]
         # Dark words under a hatching are seen in its gaps; light ones are not told from the paper.
-        if not letters or (max(colour) > _DARK_TEXT and self._is_painted_over(letters, parts)):
+        if not letters or (
+            max(colour) > _DARK_TEXT and self._is_painted_over(letters, parts, upright)
+        ):
             return False
         is_other = bytes(abs(value - ink) >= _SEEN_CONTRAST for value in range(256))
         is_ink = bytes(abs(value - ink) < _INK_CONTRAST for value in range(256))
@@ -361,14 +377,16 @@ class _DrawnPage:
                 first.setdefault(_place(origin), text["seqno"])
         return first
 
-    def _is_painted_over(self, letters: List[Any], parts: List[_Box]) -> bool:
-        """Whether something was painted on the middle part of the letters after them. In doubt it was.
+    def _is_painted_over(self, letters: List[Any], parts: List[_Box], upright: bool) -> bool:
+        """Whether something was painted on the middle of a letter after that letter. In doubt it was.
 
         What is painted there later lies over the letters and is no ground they stand on: the gaps
         of a hatching, the rules of a table, the bars of a chart. A line under the words and the bar
         of the next row lie beside the middle part. Other text is no paint: ``_other_ink`` has it.
-        The second letter of a ligature has no place of its own in the drawing order, so the
-        letters of a text are dated by the first of them.
+        Each letter is judged alone, on its own middle half and by its own place in the drawing
+        order: a program that paints box, words, box, words along a line puts the next box beside
+        the last letter, later than it. The second letter of a ligature has no place of its own in
+        the drawing order and takes that of the letter before it.
         """
         area = (
             min(part[0] for part in parts) - _PAINT_MARGIN,
@@ -376,12 +394,19 @@ class _DrawnPage:
             max(part[2] for part in parts) + _PAINT_MARGIN,
             max(part[3] for part in parts) + _PAINT_MARGIN,
         )
-        painted = [at for at, paint in self._paints if _touches(area, paint)]
-        if not painted:
+        near = [(at, paint) for at, paint in self._paints if _touches(area, paint)]
+        if not near:
             return False
-        places = (_place(letter["origin"]) for letter in letters)
-        drawn = [self._drawn_at[place] for place in places if place in self._drawn_at]
-        return not drawn or max(painted) > min(drawn)
+        dates = [self._drawn_at.get(_place(letter["origin"])) for letter in letters]
+        drawn = next((date for date in dates if date is not None), None)
+        if drawn is None:
+            return True
+        for part, date in zip(parts, dates):
+            drawn = drawn if date is None else date
+            core = _core(part, upright)
+            if any(at > drawn and _touches(core, paint) for at, paint in near):
+                return True
+        return False
 
     @cached_property
     def _sharp(self) -> Tuple[_Drawing, float]:
