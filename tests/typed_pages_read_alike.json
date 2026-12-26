@@ -279,11 +279,27 @@
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
+ "under a box for each word, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a box for each word, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
  "under a box that is almost opaque, turned 0": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
  "under a box that is almost opaque, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a hatched box drawn line by line, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a hatched box drawn line by line, turned 90": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
@@ -311,11 +327,27 @@
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
+ "under a wide hatching drawn line by line, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a wide hatching drawn line by line, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
  "under a wide hatching, turned 0": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
  "under a wide hatching, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under the bars of a chart drawn bar by bar, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under the bars of a chart drawn bar by bar, turned 90": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
@@ -356,6 +388,38 @@
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
  "unit 2, white on a bar, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box for each piece of a line that runs upwards, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box for each piece of a line that runs upwards, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box for each piece of a line, a bold word among them, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box for each piece of a line, a bold word among them, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box for each piece of one text, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box for each piece of one text, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box that begins on the last letter before it, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a box that begins on the last letter before it, turned 90": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },

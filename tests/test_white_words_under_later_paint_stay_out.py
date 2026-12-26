@@ -6,8 +6,14 @@ A white or black word that the old rule leaves out is kept when another colour l
 letters. The colour was taken from the drawn page alone, so what was painted over the words after
 them passed for the ground they stand on: the gaps of a hatched box, the rules of a table, the bars
 of a chart, a bar with a title. The page is drawn the same with and without such words.
+
+The letters of a text were first joined into one area and dated by the first of them. A program that
+paints box, words, box, words along a line (a highlight of LibreOffice, the inline backgrounds of
+Chrome) puts the box of the next words beside the last letter, later than it, and the visible words
+were left out. Each letter is judged alone, on its own middle half.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import fitz  # PyMuPDF
@@ -56,6 +62,28 @@ def _picture_of_lines(page: Any) -> None:
     page.insert_image(ROW, pixmap=pixmap, keep_proportion=False)
 
 
+def _line_by_line(page: Any, step: float, width: float) -> None:
+    """A hatching whose every line is a drawing of its own."""
+    for number in range(int(340 / step) + 1):
+        place = 60 + step * number
+        page.draw_line((place, 185), (place, 206), color=_GREY, width=width)
+
+
+def _bar_by_bar(page: Any) -> None:
+    for number in range(57):
+        left = 60 + 6 * number
+        _bar(page, (0.31, 0.51, 0.74), (left, 185 - (number * 7) % 40, left + 5, 206))
+
+
+def _boxes_under(page: Any) -> None:
+    """One box for each word, each painted after the words."""
+    left = 72.0
+    for word in _WORDS.split():
+        right = left + fitz.get_text_length(f"{word} ", "helv", 11)
+        _bar(page, _BLUE, (left, 187, right, 204))
+        left = right
+
+
 # What is painted over the words, after them.
 OVER: dict[str, Draw] = {
     "a bar with a white title": lambda page: (
@@ -73,6 +101,10 @@ OVER: dict[str, Draw] = {
         ROW, color=None, fill=_BLUE, fill_opacity=0.9
     ),
     "a picture of lines": _picture_of_lines,
+    "a hatched box drawn line by line": lambda page: _line_by_line(page, 3, 2.0),
+    "a wide hatching drawn line by line": lambda page: _line_by_line(page, 6, 3.0),
+    "the bars of a chart drawn bar by bar": _bar_by_bar,
+    "a box for each word": _boxes_under,
 }
 
 
@@ -85,6 +117,32 @@ def test_white_words_under_what_is_painted_later_stay_out(over: Draw, rotation: 
     assert _WORDS in hidden.get_text()
     read = _read(hidden)
     assert _PLAIN in read and _WORDS not in read
+
+
+def _whole_pixels(place: float) -> float:
+    """A browser paints the box of words from one whole pixel of 0.75 points to another."""
+    return round(place / 0.75) * 0.75
+
+
+def _box_then_words(
+    pieces: list[tuple[str, str]], edge: Callable[[float], float], upwards: bool = False
+) -> Draw:
+    """The box of some words, the words, the box of the next words, those words, along one line."""
+
+    def _draw(page: Any) -> None:
+        start = 290.0 if upwards else 72.0
+        for words, font in pieces:
+            length = fitz.get_text_length(words, font, 11)
+            if upwards:
+                _bar(page, _BLUE, (187, edge(start - length), 204, edge(start)))
+                page.insert_text((200, start), words, fontname=font, color=_WHITE, rotate=90)
+                start -= length
+            else:
+                _bar(page, _BLUE, (edge(start), 187, edge(start + length), 204))
+                page.insert_text((start, 200), words, fontname=font, color=_WHITE)
+                start += length
+
+    return _draw
 
 
 # What a reader sees is still read: the ground is painted before the words, and what comes after
@@ -106,6 +164,21 @@ SEEN_WITH_LATER_PAINT: dict[str, Draw] = {
         _write(page, _WHITE),
         _bar(page, (0.8, 0.8, 0.9), (60, 203, 400, 224)),
     ),
+    # A highlight of LibreOffice: every change of type starts a text and a box of its own.
+    "a box for each piece of a line, a bold word among them": _box_then_words(
+        [("Rorelsen ", "helv"), ("sker", "hebo"), (" i planet 5", "helv")], float
+    ),
+    # Inline backgrounds of Chrome: the pieces are read as one text.
+    "a box for each piece of one text": _box_then_words(
+        [("Rorelsen ", "helv"), ("sker ", "helv"), ("i planet 5", "helv")], _whole_pixels
+    ),
+    "a box that begins on the last letter before it": _box_then_words(
+        [("Rorelsen", "cour"), (" sker", "cour"), (" i", "cour"), (" planet 5", "cour")],
+        _whole_pixels,
+    ),
+    "a box for each piece of a line that runs upwards": _box_then_words(
+        [("Rorelsen ", "helv"), ("sker", "hebo"), (" i planet 5", "helv")], float, upwards=True
+    ),
 }
 
 
@@ -123,6 +196,29 @@ def test_letters_the_page_does_not_date_one_by_one_follow_their_neighbours(
     trace = page.get_texttrace()
     for text in trace:
         text["chars"] = text["chars"][::2]
+    monkeypatch.setattr(page, "get_texttrace", lambda: trace)
+    assert _WORDS in _read(page)
+
+
+def test_a_letter_without_a_date_takes_that_of_the_letter_before_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not that of the first letter of its text: the box of its own piece is later than that one."""
+    page = _page(SEEN_WITH_LATER_PAINT["a box for each piece of one text"])
+    trace = page.get_texttrace()
+    for text in trace:
+        text["chars"] = text["chars"][::2]
+    monkeypatch.setattr(page, "get_texttrace", lambda: trace)
+    assert _WORDS in _read(page)
+
+
+def test_a_first_letter_without_a_date_takes_that_of_the_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = _page(SEEN["table header"])
+    trace = page.get_texttrace()
+    for text in trace:
+        text["chars"] = text["chars"][1:]
     monkeypatch.setattr(page, "get_texttrace", lambda: trace)
     assert _WORDS in _read(page)
 
