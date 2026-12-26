@@ -104,13 +104,18 @@ def test_a_scan_whose_text_is_taken_away_names_no_words(tmp_path: Path, strategy
     assert not any("all_text" in page for page in bundle["pages"])
 
 
+@pytest.mark.parametrize("kept", ["scan-text-6", "scan-text-7"])
 def test_a_bundle_kept_by_the_agent_before_is_made_again(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kept: str
 ) -> None:
-    """0.5.7 as first built kept bundles without ``all_text`` under the reading "scan-text-6"."""
+    """0.5.7 as first built kept bundles without ``all_text`` under the reading "scan-text-6".
+
+    Under "scan-text-7" it sent white words under a row of outlined letters, and the scanner's
+    text of a turned scan with a unit of its own.
+    """
     source = _pdf(tmp_path / "report.pdf", _typed)
     now = get_cache_key(source, "smart", 150, None)
-    monkeypatch.setattr(grading_bundle, "_PAGE_READING", "scan-text-6")
+    monkeypatch.setattr(grading_bundle, "_PAGE_READING", kept)
     assert get_cache_key(source, "smart", 150, None) != now
 
 
