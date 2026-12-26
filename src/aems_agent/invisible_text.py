@@ -3,7 +3,7 @@
 """A typed page is bundled with the words AEMS grades when it reads the file itself.
 
 The same rule and the same thresholds as get_page_text_excluding_invisible in AEMS's
-pdf/invisible_text.py (release 18); a change there belongs here too. Two things are left out.
+pdf/invisible_text.py (release 20); a change there belongs here too. Two things are left out.
 
 Words in the colour of what is behind them: white ones wherever they stand, and black ones on
 black. A black or white word that is drawn in clear contrast to the colour beside its letters is
@@ -12,9 +12,10 @@ something was painted over its letters after them, and nothing is kept for this 
 the picture of a paper (most of its words lie on its pictures) or where the word touches a picture.
 
 Words that cannot be seen on the drawn page: in the invisible mode or almost without opacity, in
-the colour of what is behind them, under opaque boxes or a blank picture, or in type too small to
-read. The text layer of a scan is written in the same ways, so nothing that touches a picture with
-ink, no invisible text of a scanned page, and nothing with ink in its place is left out for that.
+the colour of what is behind them, under opaque boxes, a blank picture or other later paint, or in
+type too small to read. The text layer of a scan is written in the same ways, so nothing that
+touches a picture with ink, no invisible text of a scanned page, and nothing with ink in its place
+is left out for that.
 """
 
 import logging
@@ -24,7 +25,12 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import fitz
 
-from aems_agent.scan_text_layer import _UNSEEN_ALPHA, _turn_of, whole_page_dpi
+from aems_agent.scan_text_layer import (
+    _UNSEEN_ALPHA,
+    _WHOLE_PAGE_MAX_SIDE_PX,
+    _turn_of,
+    whole_page_dpi,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +66,8 @@ _LETTER_BAND = 0.2
 _GROUND_SHARE = 0.55
 # More areas over one text than this are not compared; the text then stays.
 _MAX_COVERS = 64
+# More looks at one page drawn without a text than this are not taken; nothing more is told then.
+_MAX_LOOKS_WITHOUT = 24
 # In points: paint this near the middle part of the letters lies on it in the drawn page.
 # The middle half of a letter along its line. The box of the next words begins on the edge of the
 # last letter before it. Paint that leaves this half of every letter free fills less of the letters
@@ -72,6 +80,9 @@ _OUTLINED = 1
 # is called "Type3" and its number.
 _FONT_NAME_LENGTH = 31
 _DRAWN_SHAPES = "Type3"
+# A subset tag before the name of a font: six characters and a plus sign. PyMuPDF takes it off the
+# name it gives in the drawing order when the first plus sign of the name is the seventh character.
+_TAG_LENGTH = 6
 # Of the size of its letters: drawn shapes whose drawn box is larger than their letters by more are
 # painted far beside them, as a row of blocks is. Shapes that hang over by less count with the boxes
 # of their letters: the room is given on every side, and a mark that hangs over to the left of a
@@ -89,8 +100,10 @@ _LETTERS = fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
 
 _Box = Tuple[float, float, float, float]
 _Turn = Tuple[float, float, float, float, float, float]
-# Paint over letters: where in the drawing order, its place, and the text it is the outline of.
-_Paint = Tuple[int, _Box, Optional[int]]
+# Paint over letters: where in the drawing order, its place, the text it is the outline of, and
+# whether it is paint for certain. Paint in doubt counts where the drawn page shows none of the
+# ink under it.
+_Paint = Tuple[int, _Box, Optional[int], bool]
 
 
 class _Drawing(NamedTuple):
@@ -126,6 +139,27 @@ def _page_dpi(page: Any, dpi: int) -> int:
     return whole_page_dpi(page.rect.width, page.rect.height, dpi)
 
 
+def _whole_page_scale(page: Any, dpi: int) -> float:
+    """The pixels per point of ``_whole_page_pixmap``: those of ``_page_dpi``, or fewer than one dot per inch.
+
+    A page longer than 720 000 points is over the limit at one dot per inch, the fewest ``_page_dpi`` gives.
+    """
+    longest = max(float(page.rect.width), float(page.rect.height), 1.0)
+    return min(_page_dpi(page, dpi) / 72, _WHOLE_PAGE_MAX_SIDE_PX / longest)
+
+
+def _whole_page_pixmap(page: Any, dpi: int, **how: Any) -> Any:
+    """``page`` drawn whole at ``dpi``, or smaller so that its longest side stays within the limit.
+
+    Every page that fits at a whole number of dots per inch is drawn exactly as with ``_page_dpi``.
+    """
+    fit = _page_dpi(page, dpi)
+    scale = _whole_page_scale(page, dpi)
+    if scale == fit / 72:
+        return page.get_pixmap(dpi=fit, **how)
+    return page.get_pixmap(matrix=fitz.Matrix(scale, scale), **how)
+
+
 def _extract_span_bbox(span: Any) -> Optional[_Box]:
     box = span.get("bbox")
     return (float(box[0]), float(box[1]), float(box[2]), float(box[3])) if box else None
@@ -134,7 +168,7 @@ def _extract_span_bbox(span: Any) -> Optional[_Box]:
 def _build_background_sampler(page: Any) -> Optional[Callable[[_Box], Optional[_Colour]]]:
     """The colour of the small drawing in the middle of a box; None for a page that cannot be drawn."""
     try:
-        pix = page.get_pixmap(dpi=_page_dpi(page, _BACKGROUND_SAMPLE_DPI), alpha=False)
+        pix = _whole_page_pixmap(page, _BACKGROUND_SAMPLE_DPI, alpha=False)
         width, height, channels, samples = pix.width, pix.height, pix.n, pix.samples
         page_w, page_h = float(page.rect.width), float(page.rect.height)
         if width <= 0 or height <= 0 or channels < 3 or not samples or page_w <= 0 or page_h <= 0:
@@ -271,9 +305,10 @@ class _DrawnPage:
         self._fills = [(at, box) for at, (kind, box) in enumerate(self._log) if kind == "fill-path"]
         # Everything that is painted and is no text.
         self._paints: List[_Paint] = [
-            (at, box, None) for at, (kind, box) in enumerate(self._log) if "text" not in kind
+            (at, box, None, True) for at, (kind, box) in enumerate(self._log) if "text" not in kind
         ]
         self._others: Dict[float, List[_Box]] = {}
+        self._looks_without = 0
         area = float(page.rect.width) * float(page.rect.height)
         pictured = sum((box[2] - box[0]) * (box[3] - box[1]) for _at, box in self._pictures)
         self._mostly_pictures = pictured >= _SCAN_SHARE * area
@@ -286,13 +321,13 @@ class _DrawnPage:
         )
 
     @cached_property
-    def _small_dpi(self) -> int:
-        """The dots per inch of the small drawing: fewer on a very large page, as for every whole page."""
-        return _page_dpi(self._page, _BACKGROUND_SAMPLE_DPI)
+    def _small_scale(self) -> float:
+        """The pixels per point of the small drawing: fewer on a very large page, as for every whole page."""
+        return _whole_page_scale(self._page, _BACKGROUND_SAMPLE_DPI)
 
     @cached_property
     def _small(self) -> _Drawing:
-        return _drawing(self._page.get_pixmap(dpi=self._small_dpi, alpha=False))
+        return _drawing(_whole_page_pixmap(self._page, _BACKGROUND_SAMPLE_DPI, alpha=False))
 
     @cached_property
     def _turn(self) -> _Turn:
@@ -339,9 +374,31 @@ class _DrawnPage:
             return False
         if _is_speck(span):
             return True
-        return (
-            alpha <= _UNSEEN_ALPHA or self._is_covered(box) or self._matches_its_place(span, box)
-        ) and self._is_blank(box)
+        if (
+            alpha <= _UNSEEN_ALPHA
+            or self._is_covered(box, [*self._fills, *self._blank_pictures])
+            or self._matches_its_place(span, box)
+        ):
+            return self._is_blank(box)
+        return self._is_under_other_paint(span, box)
+
+    def _is_under_other_paint(self, span: Any, box: _Box) -> bool:
+        """Whether a text lies under later paint that is no filled box, and the page is the same without it.
+
+        A thick line, letters drawn as an outline or as shapes, and a shading can cover a text.
+        Their boxes do not tell it: the box of a frame lies over the words in it. So the page must
+        be drawn exactly the same without the text, also where an odd font draws beside its boxes.
+        That is asked only where the place is blank: it takes a copy of the page.
+        """
+        paints = [(at, area) for at, (kind, area) in enumerate(self._log) if "image" not in kind]
+        if not (self._is_covered(box, paints) and self._is_blank(box)):
+            return False
+        letters = [char for char in span["chars"] if char["c"].strip()]
+        cores = [
+            _middle_part(_middle_part(letter["bbox"], True), False, _LETTER_CORE)
+            for letter in letters
+        ]
+        return self._drawn_without(span, cores) == self._sharp[0]
 
     def is_off_pictures(self, box: _Box) -> bool:
         """Whether ``box`` is beside the pictures of a page that is not the picture of a paper."""
@@ -357,6 +414,7 @@ class _DrawnPage:
         must fill most of the place, which the lines of a drawing do not. One letter may lean over the
         next, but not two in a row: then a part of the text is not seen. What is painted over the
         letters after them is no ground either, and almost clear letters are not seen on any.
+        Heavy letters fill their boxes: their ground is asked from the page drawn without them.
         """
         box = _extract_span_bbox(span)
         if (
@@ -378,11 +436,72 @@ class _DrawnPage:
             return False
         is_other = bytes(abs(value - ink) >= _SEEN_CONTRAST for value in range(256))
         is_ink = bytes(abs(value - ink) < _INK_CONTRAST for value in range(256))
-        if self._other_share([letter["bbox"] for letter in letters], is_other) < _GROUND_SHARE:
-            return False
+        boxes = [letter["bbox"] for letter in letters]
+        fills_its_boxes = self._other_share(boxes, is_other) < _GROUND_SHARE
         others = self._other_ink(box, ink)
         seen = [self._stands_out(part, upright, others, is_other, is_ink) for part in parts]
-        return any(seen) and all(one or other for one, other in zip(seen, seen[1:]))
+        if not (any(seen) and all(one or other for one, other in zip(seen, seen[1:]))):
+            return False
+        return (
+            not fills_its_boxes
+            or self._ground_without(span, _middle_part(box, upright, _LETTER_CORE), boxes, is_other)
+            >= _GROUND_SHARE
+        )
+
+    def _ground_without(self, span: Any, place: _Box, boxes: List[_Box], is_other: bytes) -> float:
+        """How much of the letters' boxes has another colour on the page drawn without the text.
+
+        Heavy letters fill their boxes, so the ground they stand on shows in little of them. The
+        text is taken out by ``place``, the middle half of its line. Other letters there would go
+        with it: then nothing is told (0), as when the page cannot be drawn without the text.
+        """
+        own = {tuple(char["bbox"]) for char in span["chars"]}
+        if any(
+            _touches(place, letter) and tuple(letter) not in own
+            for _ink, letter in self._inked_letters
+        ):
+            return 0.0
+        without = self._drawn_without(span, [place])
+        return 0.0 if without is None else self._other_share(boxes, is_other, without)
+
+    def _drawn_without(self, span: Any, places: List[_Box]) -> Optional[_Drawing]:
+        """The sharp drawing of the page without every letter that reaches into ``places``.
+
+        None after too many looks at one page, when no copy of the page can be made, and when a
+        letter of the text is still there: the text of a form field cannot be taken out so.
+        """
+        self._looks_without += 1
+        if self._looks_without > _MAX_LOOKS_WITHOUT:
+            return None
+        copy = fitz.open()
+        try:
+            number = self._page.number
+            copy.insert_pdf(self._page.parent, from_page=number, to_page=number)
+            page = copy[0]
+            for place in places:
+                page.add_redact_annot(place, fill=False)
+            page.apply_redactions(
+                images=fitz.PDF_REDACT_IMAGE_NONE,
+                graphics=fitz.PDF_REDACT_LINE_ART_NONE,
+                text=fitz.PDF_REDACT_TEXT_REMOVE,
+            )
+            left = {
+                _place(origin)
+                for text in page.get_texttrace()
+                for code, _glyph, origin, _box in text["chars"]
+                if chr(code).strip()
+            }
+            if any(char["c"].strip() and _place(char["origin"]) in left for char in span["chars"]):
+                return None
+            return _drawing(_whole_page_pixmap(page, _SHARP_DPI, colorspace="gray", alpha=False))
+        except Exception as exc:
+            logger.warning(
+                "[INVISIBLE_TEXT] page could not be drawn without a text, nothing is told: %s",
+                exc,
+            )
+            return None
+        finally:
+            copy.close()
 
     @cached_property
     def _drawn_at(self) -> Dict[Tuple[float, float], int]:
@@ -402,6 +521,17 @@ class _DrawnPage:
                 own = self._page.parent.xref_get_key(xref, "Name")[1] if xref > 0 else ""
                 names |= {name[:_FONT_NAME_LENGTH], own.lstrip("/")[:_FONT_NAME_LENGTH]}
         return names - {""}
+
+    @cached_property
+    def _drawn_shapes_without_tag(self) -> set[str]:
+        """What the drawing order calls the fonts of drawn shapes whose name has a subset tag.
+
+        It is the name without the tag, and every ordinary font of that family on the page is
+        called so too. A text of that name is therefore not known to be of drawn shapes.
+        """
+        return {
+            name[_TAG_LENGTH + 1 :] for name in self._drawn_shapes if name.find("+") == _TAG_LENGTH
+        }
 
     def _paints_beside_its_letters(self, text: Any) -> bool:
         """Whether a text is an outline, or its font one of drawn shapes."""
@@ -424,6 +554,10 @@ class _DrawnPage:
         ink: with all of it a row in bold made with an outline took the white header above it
         out, also with an outline of one point or a hairline. An outline that repeats the text
         drawn just before it, letter for letter, is the outline of that text.
+
+        A text that only bears the name of a font of drawn shapes without its subset tag is
+        paint in doubt: a row of blocks covers what is under it, and the numbers of a dense
+        chart, which run into each other, do not.
         """
         steps: Dict[int, List[Any]] = {}
         for text in self._page.get_texttrace():
@@ -431,7 +565,14 @@ class _DrawnPage:
         paint: List[Tuple[float, _Paint]] = []
         for at, texts in steps.items():
             boxes = [char[3] for text in texts for char in text["chars"]]
-            if not boxes or not any(map(self._paints_beside_its_letters, texts)):
+            painting = list(filter(self._paints_beside_its_letters, texts))
+            named = [
+                text
+                for text in texts
+                if str(text["font"]) in self._drawn_shapes_without_tag
+                and not self._paints_beside_its_letters(text)
+            ]
+            if not boxes or not (painting or named):
                 continue
             left, top, right, bottom = self._log[at][1]
             wider = max(
@@ -446,13 +587,41 @@ class _DrawnPage:
             elif max(wider, higher) <= _FAR_BESIDE * size:
                 wider = higher = 0.0
             outline_of = at - 1 if _said(steps.get(at - 1, [])) == _said(texts) else None
-            for text in filter(self._paints_beside_its_letters, texts):
+            for text in painting + named:
                 red, green, blue = (round(255 * part) for part in text["color"])
                 bright = _luminance((red, green, blue))
+                is_certain = text in painting
                 for _code, _glyph, _origin, box in text["chars"]:
                     reach = (box[0] - wider, box[1] - higher, box[2] + wider, box[3] + higher)
-                    paint.append((bright, (at, reach, outline_of)))
+                    paint.append((bright, (at, reach, outline_of, is_certain)))
         return paint
+
+    def _shows_no_ink(self, place: _Box, paint: _Box, ink: float) -> bool:
+        """Whether the drawn page has nothing in the colour of ``ink`` where both boxes lie.
+
+        A thin stroke is paler than its colour, as in ``_stands_out``. Only the pixels that lie
+        wholly in both boxes are asked: beside a block its paper is seen. Where there is none,
+        nothing is told.
+        """
+        (samples, width, height, stride, _n), scale = self._sharp
+        both = (
+            max(place[0], paint[0]),
+            max(place[1], paint[1]),
+            min(place[2], paint[2]),
+            min(place[3], paint[3]),
+        )
+        left, top, right, bottom = (side * scale for side in _turned_by(self._turn, both))
+        first, last = max(0, math.ceil(left)), min(width, math.floor(right))
+        rows = range(max(0, math.ceil(top)), min(height, math.floor(bottom)))
+        is_ink = bytes(abs(value - ink) < _INK_CONTRAST for value in range(256))
+        return (
+            first < last
+            and bool(rows)
+            and not any(
+                1 in samples[row * stride + first : row * stride + last].translate(is_ink)
+                for row in rows
+            )
+        )
 
     def _is_painted_over(
         self, letters: List[Any], parts: List[_Box], upright: bool, ink: float
@@ -490,8 +659,11 @@ class _DrawnPage:
             drawn = drawn if date is None else date
             core = _core(part, upright)
             if any(
-                at > drawn and outline_of != drawn and _touches(core, paint)
-                for at, paint, outline_of in near
+                at > drawn
+                and outline_of != drawn
+                and _touches(core, paint)
+                and (is_certain or self._shows_no_ink(core, paint, ink))
+                for at, paint, outline_of, is_certain in near
             ):
                 return True
         return False
@@ -499,13 +671,17 @@ class _DrawnPage:
     @cached_property
     def _sharp(self) -> Tuple[_Drawing, float]:
         """The page in grey, sharp enough for the strokes of small type, and its pixels per point."""
-        dpi = _page_dpi(self._page, _SHARP_DPI)
-        sharp = _drawing(self._page.get_pixmap(dpi=dpi, colorspace="gray", alpha=False))
+        sharp = _drawing(_whole_page_pixmap(self._page, _SHARP_DPI, colorspace="gray", alpha=False))
         return sharp, sharp.width / float(self._page.rect.width)
 
-    def _other_share(self, boxes: List[_Box], is_other: bytes) -> float:
-        """How much of the boxes is drawn in another colour than the ink."""
-        (samples, width, _height, stride, _n), scale = self._sharp
+    def _other_share(
+        self, boxes: List[_Box], is_other: bytes, drawing: Optional[_Drawing] = None
+    ) -> float:
+        """How much of the boxes is drawn in another colour than the ink.
+
+        ``drawing`` is another drawing of the page, as large as the sharp one."""
+        scale = self._sharp[1]
+        samples, width, _height, stride, _n = drawing or self._sharp[0]
         other = total = 0
         for box in boxes:
             left, top, right, bottom = (
@@ -572,9 +748,8 @@ class _DrawnPage:
             clear and not any(start <= at < end for start, end in taken) for at, clear in ground
         )
 
-    def _is_covered(self, box: _Box) -> bool:
-        """Whether the whole of the text is painted over after it was drawn, by one area or by several."""
-        areas = [*self._fills, *(self._blank_pictures if self._pictures else [])]
+    def _is_covered(self, box: _Box, areas: List[Tuple[int, _Box]]) -> bool:
+        """Whether ``areas`` painted after the text lie over the whole of it, one area or several."""
         touching = [(at, area) for at, area in areas if _touches(box, area)]
         if not touching:
             return False
@@ -617,7 +792,7 @@ class _DrawnPage:
     def _pixels(self, box: _Box) -> Tuple[int, int, int, int]:
         """The pixels of the small drawing under ``box``."""
         left, top, right, bottom = (
-            side * self._small_dpi / 72.0 for side in _turned_by(self._turn, box)
+            side * self._small_scale for side in _turned_by(self._turn, box)
         )
         return (
             max(0, math.floor(left)),
