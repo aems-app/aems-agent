@@ -1,0 +1,386 @@
+{
+ "hidden: black on a thin black bar, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black on a thin black bar, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black on black, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black on black, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black under a heading, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black under a heading, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black with a line through it, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black with a line through it, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black, most of it on black, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: black, most of it on black, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white on a white row, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white on a white row, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white on almost white, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white on almost white, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white on white, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white on white, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white under a box with other words, turned 0": {
+  "words": 8,
+  "sha256": "bb5be82e6bd9c8d0abfc28b3e1493e29813c16ae2d536b241deb15941bb07fb0"
+ },
+ "hidden: white under a box with other words, turned 90": {
+  "words": 8,
+  "sha256": "bb5be82e6bd9c8d0abfc28b3e1493e29813c16ae2d536b241deb15941bb07fb0"
+ },
+ "hidden: white under a box, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white under a box, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white with a line through it, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white with a line through it, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white, half of it on a colour, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "hidden: white, half of it on a colour, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "report, figure on 0.24, turned 0": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.24, turned 90": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.26, turned 0": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.26, turned 90": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.4, turned 0": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.4, turned 90": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.6, turned 0": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "report, figure on 0.6, turned 90": {
+  "words": 42,
+  "sha256": "5d46bcdcfefcdece1ebb5ba5ea00ac56c687b5eca45a3ba1c683cc4b0cd52dad"
+ },
+ "seen: bold table header, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: bold table header, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: on black, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: on black, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: on orange, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: on orange, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: small table header, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: small table header, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: table header, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: table header, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: upwards, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "seen: upwards, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "sheet on 0.24, text clear, turned 0": {
+  "words": 145,
+  "sha256": "fb7033267ca12b128bbd028c29e47094dc215da8e1b445754724e4ba6d80a87d"
+ },
+ "sheet on 0.24, text clear, turned 90": {
+  "words": 145,
+  "sha256": "fb7033267ca12b128bbd028c29e47094dc215da8e1b445754724e4ba6d80a87d"
+ },
+ "sheet on 0.24, text not drawn, turned 0": {
+  "words": 145,
+  "sha256": "fb7033267ca12b128bbd028c29e47094dc215da8e1b445754724e4ba6d80a87d"
+ },
+ "sheet on 0.24, text not drawn, turned 90": {
+  "words": 145,
+  "sha256": "fb7033267ca12b128bbd028c29e47094dc215da8e1b445754724e4ba6d80a87d"
+ },
+ "sheet on 0.24, text white, turned 0": {
+  "words": 10,
+  "sha256": "0bc25ea08733c5451e1e55d17eb5497192c480daf6024c75e65f10ce6a431bbe"
+ },
+ "sheet on 0.24, text white, turned 90": {
+  "words": 10,
+  "sha256": "0bc25ea08733c5451e1e55d17eb5497192c480daf6024c75e65f10ce6a431bbe"
+ },
+ "sheet on 0.26, text clear, turned 0": {
+  "words": 140,
+  "sha256": "0ffba39e34af375bac170922acb676901532840cb2c6a2fe569b9b7f40117034"
+ },
+ "sheet on 0.26, text clear, turned 90": {
+  "words": 140,
+  "sha256": "0ffba39e34af375bac170922acb676901532840cb2c6a2fe569b9b7f40117034"
+ },
+ "sheet on 0.26, text not drawn, turned 0": {
+  "words": 140,
+  "sha256": "0ffba39e34af375bac170922acb676901532840cb2c6a2fe569b9b7f40117034"
+ },
+ "sheet on 0.26, text not drawn, turned 90": {
+  "words": 140,
+  "sha256": "0ffba39e34af375bac170922acb676901532840cb2c6a2fe569b9b7f40117034"
+ },
+ "sheet on 0.26, text white, turned 0": {
+  "words": 5,
+  "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
+ },
+ "sheet on 0.26, text white, turned 90": {
+  "words": 5,
+  "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
+ },
+ "sheet on 0.4, text clear, turned 0": {
+  "words": 185,
+  "sha256": "03204b6aa4760a2e8c5c19554a230088ba3707646528cb329b45ea188230fd08"
+ },
+ "sheet on 0.4, text clear, turned 90": {
+  "words": 185,
+  "sha256": "03204b6aa4760a2e8c5c19554a230088ba3707646528cb329b45ea188230fd08"
+ },
+ "sheet on 0.4, text not drawn, turned 0": {
+  "words": 185,
+  "sha256": "03204b6aa4760a2e8c5c19554a230088ba3707646528cb329b45ea188230fd08"
+ },
+ "sheet on 0.4, text not drawn, turned 90": {
+  "words": 185,
+  "sha256": "03204b6aa4760a2e8c5c19554a230088ba3707646528cb329b45ea188230fd08"
+ },
+ "sheet on 0.4, text white, turned 0": {
+  "words": 5,
+  "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
+ },
+ "sheet on 0.4, text white, turned 90": {
+  "words": 5,
+  "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
+ },
+ "sheet on 0.6, text clear, turned 0": {
+  "words": 221,
+  "sha256": "413cad26a3a11a71cbe0b2093bd7a8b8291473a5512ba919b16f3f479ac017b2"
+ },
+ "sheet on 0.6, text clear, turned 90": {
+  "words": 221,
+  "sha256": "413cad26a3a11a71cbe0b2093bd7a8b8291473a5512ba919b16f3f479ac017b2"
+ },
+ "sheet on 0.6, text not drawn, turned 0": {
+  "words": 221,
+  "sha256": "413cad26a3a11a71cbe0b2093bd7a8b8291473a5512ba919b16f3f479ac017b2"
+ },
+ "sheet on 0.6, text not drawn, turned 90": {
+  "words": 221,
+  "sha256": "413cad26a3a11a71cbe0b2093bd7a8b8291473a5512ba919b16f3f479ac017b2"
+ },
+ "sheet on 0.6, text white, turned 0": {
+  "words": 5,
+  "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
+ },
+ "sheet on 0.6, text white, turned 90": {
+  "words": 5,
+  "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
+ },
+ "under a bar with a white title, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a bar with a white title, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a box that is almost opaque, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a box that is almost opaque, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a hatched box, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a hatched box, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a picture of lines, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a picture of lines, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a table header with white rules, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a table header with white rules, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a wide hatching, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a wide hatching, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under the bars of a chart, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under the bars of a chart, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "unit 0.5, black on black, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "unit 0.5, black on black, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "unit 0.5, white on a bar, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "unit 0.5, white on a bar, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "unit 2, black on black, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "unit 2, black on black, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "unit 2, white on a bar, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "unit 2, white on a bar, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with an underlined header, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with an underlined header, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with rules between the rows, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with rules between the rows, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with the bar of the next row, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with the bar of the next row, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ }
+}
