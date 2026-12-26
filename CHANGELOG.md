@@ -43,6 +43,11 @@ The agent still uses API version `1.0.0` and grading bundle version `1`.
   no words, as before. New for typed reports: a name that is in the file but cannot be seen on
   the page (under a black box, white on white) stops the booklet too, until the teacher has
   answered about the page. 0.5.6 sent such a page.
+- A typed page with fewer than 50 letters, which the mode "Smart" sends with its picture and
+  without its text, names its words (`all_text`) as well. A short cover with "Namn: ..." is
+  then checked like every other page: when AEMS does not find the name under its mask, the
+  booklet waits for the teacher. Before, the check had nothing to read for such a page. The
+  words are still no part of the text that is graded. Pages kept from before are made again.
 - With the grading mode "Pure OCR" a scanned page keeps what the scanner read on it, however
   that text is written. With white scanner text such a page would have reached AEMS empty.
   Hidden words of a typed page stay out in every mode.
