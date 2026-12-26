@@ -17,9 +17,11 @@ from typing import Any
 import pytest
 
 from tests import test_the_look_at_a_drawn_page as look
+from tests import test_the_small_drawing_of_a_page_has_a_size_limit as large
 from tests import test_typed_page_read_as_the_server as words
 from tests import test_white_words_under_later_paint_stay_out as paint
 from tests import test_words_beside_a_large_figure_are_read as figure
+from tests import test_words_under_outlined_letters_stay_out as outlines
 
 GOLDEN = Path(__file__).with_name("typed_pages_read_alike.json")
 Page = Callable[[], Any]
@@ -56,7 +58,36 @@ def _pages() -> dict[str, Page]:
             pages[f"unit {unit}, black on black, turned {rotation}"] = (
                 lambda u=unit, r=rotation: look._page(words.HIDDEN["black on black"], r, u)
             )
+        _with_outlines(pages, rotation)
+        for name, (colour, ground) in _ON_A_VERY_LARGE_PAGE.items():
+            pages[f"very large page, {name}, turned {rotation}"] = (
+                lambda c=colour, g=ground, r=rotation: large._strip(c, g, r)
+            )
     return pages
+
+
+_ON_A_VERY_LARGE_PAGE = {
+    "white on a bar": (words._WHITE, words._BLUE),
+    "white on white": (words._WHITE, words._WHITE),
+    "grey on grey": (large._GREY, large._GREY),
+}
+
+
+def _with_outlines(pages: dict[str, Page], rotation: int) -> None:
+    """Pages with letters drawn as an outline or as shapes of their own (Type 3)."""
+    drawn: dict[str, outlines.Draw] = {
+        "with a header in drawn shapes above a row of them": outlines._in_shapes
+    }
+    for name, row in outlines.ROWS.items():
+        drawn[f"under a row of {name}"] = lambda page, row=row: outlines._hidden() + row(page)
+    for kind, draws in (
+        ("with", outlines.SEEN_WITH_OUTLINES),
+        ("black words under a white box,", outlines.COVERED),
+        ("outlined words", outlines.OUTLINED),
+    ):
+        drawn.update({f"{kind} {name}": draw for name, draw in draws.items()})
+    for name, draw in drawn.items():
+        pages[f"{name}, turned {rotation}"] = lambda d=draw, r=rotation: outlines._page(d, r)
 
 
 PAGES = _pages()

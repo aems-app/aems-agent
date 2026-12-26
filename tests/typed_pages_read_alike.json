@@ -1,4 +1,28 @@
 {
+ "black words under a white box, filled and outlined, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white box, filled and outlined, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white box, filled, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white box, filled, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white box, outline only, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white box, outline only, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
  "hidden: black on a thin black bar, turned 0": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
@@ -94,6 +118,30 @@
  "hidden: white, half of it on a colour, turned 90": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words half under a box, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "outlined words half under a box, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "outlined words on a box painted before them, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "outlined words on a box painted before them, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "outlined words on paper, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "outlined words on paper, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
  "report, figure on 0.24, turned 0": {
   "words": 42,
@@ -319,6 +367,118 @@
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
+ "under a row of drawn shapes below the line of their letters, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes below the line of their letters, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a long name, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a long name, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a name, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a name, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with two names, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with two names, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font without a name written into the page, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font without a name written into the page, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font written into the page, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font written into the page, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of filled and outlined bars, turned 0": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of filled and outlined bars, turned 90": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars drawn at half the size and enlarged, turned 0": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars drawn at half the size and enlarged, turned 90": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars with cut corners, turned 0": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars with cut corners, turned 90": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars with round corners, turned 0": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars with round corners, turned 90": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars, turned 0": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined bars, turned 90": {
+  "words": 4,
+  "sha256": "0562c1a83680e414ff3f8909fed24a90728dd593479ace3769f103c837665854"
+ },
+ "under a row of outlined letters, turned 0": {
+  "words": 4,
+  "sha256": "9aa8920e0535fea0ba66a8e2aaacf17939581697ef6a071cdaf064b51878ee1e"
+ },
+ "under a row of outlined letters, turned 90": {
+  "words": 4,
+  "sha256": "9aa8920e0535fea0ba66a8e2aaacf17939581697ef6a071cdaf064b51878ee1e"
+ },
+ "under a row of white bars with a dark outline, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "under a row of white bars with a dark outline, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
  "under a table header with white rules, turned 0": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
@@ -391,6 +551,46 @@
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
+ "very large page, grey on grey, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "very large page, grey on grey, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "very large page, white on a bar, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "very large page, white on a bar, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "very large page, white on white, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "very large page, white on white, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "with a bold header made with an outline, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a bold header made with an outline, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a bold header made with an outline, written word by word, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a bold header made with an outline, written word by word, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
  "with a box for each piece of a line that runs upwards, turned 0": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
@@ -420,6 +620,46 @@
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
  "with a box that begins on the last letter before it, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a header above a row in bold made with an outline, turned 0": {
+  "words": 13,
+  "sha256": "67aa99c0ed0d4c2692df0a2e6eb8b1be940e2f5132a15d00568f7583ec69f8d1"
+ },
+ "with a header above a row in bold made with an outline, turned 90": {
+  "words": 13,
+  "sha256": "67aa99c0ed0d4c2692df0a2e6eb8b1be940e2f5132a15d00568f7583ec69f8d1"
+ },
+ "with a header before words in bold made with an outline, turned 0": {
+  "words": 10,
+  "sha256": "b049b24934f1ac11b28504f3c4007d462f3a8ac3dc7be48bd8910a44d1a69467"
+ },
+ "with a header before words in bold made with an outline, turned 90": {
+  "words": 10,
+  "sha256": "b049b24934f1ac11b28504f3c4007d462f3a8ac3dc7be48bd8910a44d1a69467"
+ },
+ "with a header in drawn shapes above a row of them, turned 0": {
+  "words": 6,
+  "sha256": "65bd7b1b821cd3a60aee01199ad15b5bfa488a1dae259d4ebb298ebabbe86416"
+ },
+ "with a header in drawn shapes above a row of them, turned 90": {
+  "words": 6,
+  "sha256": "65bd7b1b821cd3a60aee01199ad15b5bfa488a1dae259d4ebb298ebabbe86416"
+ },
+ "with a header on a page with a row of outlined bars, turned 0": {
+  "words": 9,
+  "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
+ },
+ "with a header on a page with a row of outlined bars, turned 90": {
+  "words": 9,
+  "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
+ },
+ "with a header with a thin dark outline of its own, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a header with a thin dark outline of its own, turned 90": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },

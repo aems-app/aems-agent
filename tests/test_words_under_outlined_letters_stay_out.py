@@ -1,0 +1,236 @@
+"""The pages of AEMS's test of the same name, read by the agent.
+
+Defect class: WORDS NOBODY CAN SEE REACHED THE MODEL UNDER LETTERS DRAWN AS AN OUTLINE (1226G-READING-1).
+
+White words on white paper, and over them one row of a dark letter drawn with a thick outline: the
+page shows dark blocks with thin gaps. An outline paints outside the box of its letter, and the
+drawing order lists it as text, which was never counted as paint. So the blocks passed for a
+coloured ground and the gaps for the white letters. The same row can be a font of drawn shapes
+(Type 3), which is what a browser writes for ``-webkit-text-stroke``.
+
+Defect class: BLACK WORDS DRAWN AS AN OUTLINE WERE READ UNDER THE BOX THAT COVERS THEM (1226G-READING-4).
+
+Whether a text lies under a box was asked from the place of its filled letters in the drawing
+order. Words that are only an outline had no such place and counted as drawn after every box.
+"""
+
+from collections.abc import Callable
+from typing import Any
+
+import fitz  # PyMuPDF
+import pytest
+
+from tests.test_typed_page_read_as_the_server import (
+    _PLAIN,
+    _WORDS,
+    _read,
+)
+
+# In the colours of a content stream: fill, then outline.
+_WHITE, _DARK, _BLACK = "1 1 1 rg 1 1 1 RG", "0.1 0.2 0.6 rg 0.1 0.2 0.6 RG", "0 g 0 G"
+_BAR = "q 0.1 0.3 0.7 rg 60 636 340 21 re f Q\n"
+# A drawn shape, and the width its letter takes. This one is wider than that, as an outlined bar is.
+_BLOCK = ("-40 -350 340 1250 re f", 260)
+# One that lies wholly under the line its letter stands on.
+_BLOCK_BELOW = ("-40 -1600 340 1250 re f", 260)
+# One that stays inside its width.
+_SMALL_SHAPE = ("175 0 150 700 re f", 500)
+Draw = Callable[[Any], str]
+
+
+def _text(words: str, look: str, size: float = 12, at: tuple[float, float] = (70, 640)) -> str:
+    """``words`` in a content stream; ``look`` sets colour, outline and the way of drawing."""
+    return f"q BT /helv {size} Tf {look} {at[0]} {at[1]} Td ({words}) Tj ET Q\n"
+
+
+def _hidden() -> str:
+    return _text(_WORDS, f"0 Tr {_WHITE}")
+
+
+def _row(
+    mode: int, glyph: str = "|", state: str = "", scale: float = 1.0, base: float = 639
+) -> str:
+    """A row of one dark letter with an outline of 4.5 points, 2 points between the letters."""
+    size, spacing, outline, left, base = (number / scale for number in (16, 2.0, 4.5, 62, base))
+    count = int(200 / (16 * 0.27 + 2.0)) + 1
+    look = f"{mode} Tr {outline} w {_DARK} {spacing} Tc"
+    turn = f"{scale} 0 0 {scale} 0 0 cm " if scale != 1 else ""
+    return f"q {turn}{state}BT /helv {size} Tf {look} {left} {base} Td ({glyph * count}) Tj ET Q\n"
+
+
+def _drawn_font(page: Any, shape: tuple[str, int], names: str = "", is_apart: bool = True) -> None:
+    """Gives the page the font /T3 whose letter ``a`` is ``shape``: a font of drawn shapes.
+
+    ``names`` are the names the font gives itself. A font is an object apart, or it is written
+    into the list of fonts of the page.
+    """
+    document = page.parent
+    drawing = document.get_new_xref()
+    document.update_object(drawing, "<<>>")
+    document.update_stream(drawing, f"{shape[1]} 0 0 0 0 0 d1 {shape[0]}".encode("latin-1"))
+    font = (
+        f"<< /Type /Font /Subtype /Type3 {names} /FontBBox [0 0 0 0] "
+        f"/FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /a {drawing} 0 R >> /Resources << >> "
+        "/FirstChar 97 /LastChar 97 /Encoding << /Type /Encoding /Differences [97 /a] >> "
+        f"/Widths [{shape[1]}] >>"
+    )
+    if is_apart:
+        apart = document.get_new_xref()
+        document.update_object(apart, font)
+        font = f"{apart} 0 R"
+    resources = int(document.xref_get_key(page.xref, "Resources")[1].split()[0])
+    document.xref_set_key(resources, "Font/T3", font)
+
+
+def _shapes(
+    names: str = "",
+    is_apart: bool = True,
+    shape: tuple[str, int] = _BLOCK,
+    base: float = 639,
+) -> Draw:
+    """A row of drawn shapes, each wider than its letter, 2 points between the letters."""
+
+    def _draw(page: Any) -> str:
+        _drawn_font(page, shape, names, is_apart)
+        return f"q BT /T3 16 Tf {_DARK} 2 Tc 62 {base} Td ({'a' * 32}) Tj ET Q\n"
+
+    return _draw
+
+
+def _page(draw: Draw, rotation: int = 0) -> Any:
+    """A page with one plain line and what ``draw`` writes into its content stream."""
+    document = fitz.open()
+    page = document.new_page(width=595, height=842)
+    page.insert_text((72, 72), _PLAIN)
+    stream = draw(page)
+    document.update_stream(page.get_contents()[0], page.read_contents() + stream.encode("latin-1"))
+    page.set_rotation(rotation)
+    return fitz.open("pdf", document.tobytes())[0]
+
+
+# What is drawn over the white words, after them. Nobody sees the words.
+ROWS: dict[str, Draw] = {
+    "outlined bars": lambda page: _row(1),
+    "filled and outlined bars": lambda page: _row(2),
+    "outlined letters": lambda page: _row(1, "I"),
+    "outlined bars with round corners": lambda page: _row(1, state="1 j "),
+    "outlined bars with cut corners": lambda page: _row(1, state="1 M "),
+    "outlined bars drawn at half the size and enlarged": lambda page: _row(1, scale=2.0),
+    "white bars with a dark outline": lambda page: _row(2).replace(
+        _DARK, "1 1 1 rg 0.1 0.2 0.6 RG"
+    ),
+    "drawn shapes": _shapes(),
+    "drawn shapes below the line of their letters": _shapes(shape=_BLOCK_BELOW, base=658),
+    "drawn shapes in a font with a name": _shapes("/Name /Arial"),
+    "drawn shapes in a font with two names": _shapes("/Name /Arial /BaseFont /Helvetica"),
+    "drawn shapes in a font with a long name": _shapes(f"/Name /{'Avenir' * 9}"),
+    "drawn shapes in a font written into the page": _shapes("/Name /Arial", is_apart=False),
+    "drawn shapes in a font without a name written into the page": _shapes(is_apart=False),
+}
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize("row", ROWS.values(), ids=ROWS.keys())
+def test_white_words_under_a_row_of_outlined_letters_stay_out(row: Draw, rotation: int) -> None:
+    hidden = _page(lambda page: _hidden() + row(page), rotation)
+    without = _page(row, rotation)
+    assert hidden.get_pixmap(dpi=150).samples == without.get_pixmap(dpi=150).samples
+    assert _WORDS in hidden.get_text()
+    read = _read(hidden)
+    assert _PLAIN in read and _WORDS not in read
+
+
+def _word_by_word(look: str) -> str:
+    """The words, each written apart."""
+    return "".join(
+        _text(
+            word,
+            look,
+            at=(70 + fitz.get_text_length(_WORDS[: _WORDS.index(word)], "helv", 12), 640),
+        )
+        for word in _WORDS.split()
+    )
+
+
+def _in_shapes(page: Any) -> str:
+    """A header in a font of drawn shapes, and a dark row in the same font close under it."""
+    _drawn_font(page, _SMALL_SHAPE)
+    header = f"q BT /T3 12 Tf {_WHITE} 70 640 Td (aaaa aaa) Tj ET Q\n"
+    return _BAR + header + f"q BT /T3 12 Tf {_DARK} 70 624 Td (aaaaaaaaaaaa) Tj ET Q\n"
+
+
+# Outlines beside white words that everybody sees.
+SEEN_WITH_OUTLINES: dict[str, Draw] = {
+    "a header with a thin dark outline of its own": lambda page: (
+        _BAR + _text(_WORDS, "2 Tr 0.3 w 1 1 1 rg 0.05 0.1 0.3 RG")
+    ),
+    "a bold header made with an outline": lambda page: _BAR
+    + _text(_WORDS, f"2 Tr 0.36 w {_WHITE}"),
+    "a bold header made with an outline, written word by word": lambda page: (
+        _BAR + _word_by_word(f"2 Tr 0.36 w {_WHITE}")
+    ),
+    "a header above a row in bold made with an outline": lambda page: (
+        _BAR
+        + _text(_WORDS, f"0 Tr {_WHITE}")
+        + _text("Summa av alla laster 12", f"2 Tr 0.36 w {_BLACK}", at=(70, 626))
+    ),
+    "a header before words in bold made with an outline": lambda page: (
+        _BAR
+        + _text(_WORDS, f"0 Tr {_WHITE}")
+        + _text(
+            "och sedan",
+            f"2 Tr 0.36 w {_BLACK}",
+            at=(75 + fitz.get_text_length(_WORDS, "helv", 12), 640),
+        )
+    ),
+    "a header on a page with a row of outlined bars": lambda page: (
+        _BAR + _text(_WORDS, f"0 Tr {_WHITE}") + _row(1, base=560)
+    ),
+}
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+@pytest.mark.parametrize("draw", SEEN_WITH_OUTLINES.values(), ids=SEEN_WITH_OUTLINES.keys())
+def test_white_words_with_outlines_beside_them_are_read(draw: Draw, rotation: int) -> None:
+    assert _WORDS in _read(_page(draw, rotation))
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_a_header_in_drawn_shapes_is_read_above_a_row_of_them(rotation: int) -> None:
+    assert "aaaa aaa" in _read(_page(_in_shapes, rotation))
+
+
+_COVER = "q 1 g 60 630 300 30 re f Q\n"
+# How the black words are drawn: filled, as an outline, or both.
+COVERED: dict[str, Draw] = {
+    "filled": lambda page: _text(_WORDS, f"0 Tr {_BLACK}") + _COVER,
+    "outline only": lambda page: _text(_WORDS, f"1 Tr 0.4 w {_BLACK}") + _COVER,
+    "filled and outlined": lambda page: _text(_WORDS, f"2 Tr 0.4 w {_BLACK}") + _COVER,
+}
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize("draw", COVERED.values(), ids=COVERED.keys())
+def test_black_words_under_a_white_box_stay_out(draw: Draw, rotation: int) -> None:
+    hidden = _page(draw, rotation)
+    without = _page(lambda page: _COVER, rotation)
+    assert hidden.get_pixmap(dpi=150).samples == without.get_pixmap(dpi=150).samples
+    assert _WORDS in hidden.get_text()
+    read = _read(hidden)
+    assert _PLAIN in read and _WORDS not in read
+
+
+# Outlined words that everybody sees.
+OUTLINED: dict[str, Draw] = {
+    "on paper": lambda page: _text(_WORDS, f"1 Tr 0.4 w {_BLACK}"),
+    "on a box painted before them": lambda page: _COVER + _text(_WORDS, f"1 Tr 0.4 w {_BLACK}"),
+    "half under a box": lambda page: (
+        _text(_WORDS, f"1 Tr 0.4 w {_BLACK}") + "q 1 g 60 630 60 30 re f Q\n"
+    ),
+}
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+@pytest.mark.parametrize("draw", OUTLINED.values(), ids=OUTLINED.keys())
+def test_outlined_words_that_are_seen_are_read(draw: Draw, rotation: int) -> None:
+    assert _WORDS in _read(_page(draw, rotation))
