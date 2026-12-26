@@ -121,7 +121,7 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-8"
+_PAGE_READING = "scan-text-9"
 # The modes that send a picture of a page. In every other mode the text is all the server gets.
 _PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 
@@ -138,7 +138,8 @@ def get_cache_key(
     digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
     # The last part names how pages are read: a bundle kept by an agent that read them another
     # way (with the scanner's text of a scan, with words no reader can see, without a look for
-    # an order to the grader, or without every word of a page beside its picture) is made again.
+    # an order to the grader, or without every word of a page beside its picture, also of a page
+    # with few words whose text is cleared) is made again.
     params = f"{strategy}:{dpi}:{max_pages}:{_PAGE_READING}"
     raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -255,8 +256,11 @@ def _every_word(page: Any, scans: frozenset[int], sent: str) -> Optional[str]:
     """Every word of the page, when some were left out of the text ``sent`` for it; else None.
 
     AEMS checks the mask over a name on the picture of a page against the words of the page. A
-    white heading on a photo is left out of the text, and everybody reads it on the picture. A
-    scan whose text is taken away has only the scanner's reading, which names nothing here.
+    white heading on a photo is left out of the text, and everybody reads it on the picture. So
+    is every word of a typed page with few of them, whose text is cleared so that the grading
+    reads the picture: a short cover "Namn: ..." is among these. Only that check reads the
+    words; they are no part of the text that is graded. A scan whose text is taken away has only
+    the scanner's reading, which names nothing here.
     """
     if page.number + 1 in scans:
         return None
@@ -452,7 +456,7 @@ def generate_bundle(
                 page_data["image_base64"] = encoded_image
                 # Compatibility alias for consumers that expect a plural image list.
                 page_data["images"] = [encoded_image]
-                every_word = _every_word(page, scans, text)
+                every_word = _every_word(page, scans, effective_text)
                 if every_word is not None:
                     page_data["all_text"] = every_word
             else:

@@ -1,4 +1,44 @@
 {
+ "a header in heavy letters that fill four fifths of their width, turned 0": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "a header in heavy letters that fill four fifths of their width, turned 90": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "a header in heavy letters that fill seven tenths of their width, turned 0": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "a header in heavy letters that fill seven tenths of their width, turned 90": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "a header in heavy letters that fill three fifths of their width, turned 0": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "a header in heavy letters that fill three fifths of their width, turned 90": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "black words in a frame, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "black words in a frame, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "black words under a thick white line, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a thick white line, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
  "black words under a white box, filled and outlined, turned 0": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
@@ -22,6 +62,38 @@
  "black words under a white box, outline only, turned 90": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white shading, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under a white shading, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under white drawn shapes, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under white drawn shapes, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under white outlined bars set close, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words under white outlined bars set close, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "black words with a white line over their lower half, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "black words with a white line over their lower half, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
  "hidden: black on a thin black bar, turned 0": {
   "words": 3,
@@ -119,6 +191,14 @@
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
+ "letters drawn beside their boxes, in a frame, turned 0": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
+ "letters drawn beside their boxes, in a frame, turned 90": {
+  "words": 5,
+  "sha256": "79193a63efc833116aa86c5ea0bc9e7963a4394258bf3e451980e528603873a6"
+ },
  "outlined words half under a box, turned 0": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
@@ -142,6 +222,94 @@
  "outlined words on paper, turned 90": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "outlined words under a thick white line, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under a thick white line, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under a white shading, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under a white shading, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under white drawn shapes, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under white drawn shapes, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under white outlined bars set close, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "outlined words under white outlined bars set close, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "page too long for one dot per inch, grey on grey, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "page too long for one dot per inch, grey on grey, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "page too long for one dot per inch, white on a bar, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "page too long for one dot per inch, white on a bar, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "page too long for one dot per inch, white on white, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "page too long for one dot per inch, white on white, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under a thick white line, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under a thick white line, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under a white shading, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under a white shading, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under white drawn shapes, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under white drawn shapes, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under white outlined bars set close, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "red words under white outlined bars set close, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
  "report, figure on 0.24, turned 0": {
   "words": 42,
@@ -375,11 +543,27 @@
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
+ "under a row of drawn shapes below the line of their letters in a font with a subset tag, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes below the line of their letters in a font with a subset tag, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
  "under a row of drawn shapes below the line of their letters, turned 0": {
   "words": 4,
   "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
  },
  "under a row of drawn shapes below the line of their letters, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font named as a program for charts names it, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font named as a program for charts names it, turned 90": {
   "words": 4,
   "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
  },
@@ -396,6 +580,46 @@
   "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
  },
  "under a row of drawn shapes in a font with a name, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a subset tag, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a subset tag, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag and a long name, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag and a long name, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag and nothing after it, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag and nothing after it, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag of small letters and digits, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag of small letters and digits, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag written into the page, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of drawn shapes in a font with a tag written into the page, turned 90": {
   "words": 4,
   "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
  },
@@ -478,6 +702,14 @@
  "under a row of outlined letters, turned 90": {
   "words": 4,
   "sha256": "9aa8920e0535fea0ba66a8e2aaacf17939581697ef6a071cdaf064b51878ee1e"
+ },
+ "under a row of pale drawn shapes in a font with a subset tag, turned 0": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
+ },
+ "under a row of pale drawn shapes in a font with a subset tag, turned 90": {
+  "words": 4,
+  "sha256": "b7396528d15b4adb9484681222b432deae9ef79c29565f4b6c48adce33dd765a"
  },
  "under a row of white bars with a dark outline, turned 0": {
   "words": 3,
@@ -580,6 +812,22 @@
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },
  "very large page, white on white, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "white letters on white blocks with the bar seen between the blocks, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "white letters on white blocks with the bar seen between the blocks, turned 90": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "white words across thin bars that fill under half of their place, turned 0": {
+  "words": 3,
+  "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
+ },
+ "white words across thin bars that fill under half of their place, turned 90": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
  },

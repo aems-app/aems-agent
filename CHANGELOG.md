@@ -4,6 +4,29 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
 
 ## Unreleased
 
+## 0.5.8 — 2026-12-26
+
+The agent still uses API version `1.0.0` and grading bundle version `1`.
+
+### Fixed
+
+- A typed page with fewer than 50 letters, which the mode "Smart" sends with its picture and
+  without its text, names its words (`all_text`) as well. A short cover with "Namn: ..." is
+  then checked like every other page: when AEMS does not find the name under its mask, the
+  booklet waits for the teacher. Before, the check had nothing to read for such a page. The
+  words are still no part of the text that is graded. Pages kept from before are made again.
+- White words under a row of shapes from a Type 3 font are left out also when the name of the
+  font has a subset tag (`ABCDEF+Arial`), as programs for charts write it. The numbers of a
+  dense chart in such a font are kept.
+- Dark words under white paint that is no filled box (a thick white line, white letters drawn
+  as an outline or as shapes, a white shading) are left out. This is done only when the page
+  is drawn exactly the same without the words.
+- The white header of a table in very heavy letters (Impact in bold, as LibreOffice writes it)
+  is kept. Its letters fill so much of their place that the ground beside them did not count.
+- A page longer than 720 000 points is also looked at in a drawing of at most 10 000 px when
+  the agent asks whether a word is seen.
+- AEMS and the agent now hold the same test of 282 pages with the words both must read.
+
 ## 0.5.7 — 2026-12-26
 
 The agent still uses API version `1.0.0` and grading bundle version `1`.

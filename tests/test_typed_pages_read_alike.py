@@ -16,6 +16,8 @@ from typing import Any
 
 import pytest
 
+from tests import test_a_header_in_heavy_letters_is_read as heavy
+from tests import test_dark_words_under_white_paint_stay_out as dark
 from tests import test_the_look_at_a_drawn_page as look
 from tests import test_the_small_drawing_of_a_page_has_a_size_limit as large
 from tests import test_typed_page_read_as_the_server as words
@@ -59,9 +61,15 @@ def _pages() -> dict[str, Page]:
                 lambda u=unit, r=rotation: look._page(words.HIDDEN["black on black"], r, u)
             )
         _with_outlines(pages, rotation)
+        _with_a_look_at_the_page_without_the_words(pages, rotation)
         for name, (colour, ground) in _ON_A_VERY_LARGE_PAGE.items():
             pages[f"very large page, {name}, turned {rotation}"] = (
                 lambda c=colour, g=ground, r=rotation: large._strip(c, g, r)
+            )
+            pages[f"page too long for one dot per inch, {name}, turned {rotation}"] = (
+                lambda c=colour, g=ground, r=rotation: large._strip(
+                    c, g, r, large._UNITS_TOO_LARGE_FOR_ONE_DOT[0]
+                )
             )
     return pages
 
@@ -89,6 +97,18 @@ def _with_outlines(pages: dict[str, Page], rotation: int) -> None:
         ("outlined words", outlines.OUTLINED),
     ):
         drawn.update({f"{kind} {name}": draw for name, draw in draws.items()})
+    for name, draw in drawn.items():
+        pages[f"{name}, turned {rotation}"] = lambda d=draw, r=rotation: outlines._page(d, r)
+
+
+def _with_a_look_at_the_page_without_the_words(pages: dict[str, Page], rotation: int) -> None:
+    """Pages that are also drawn without some of their words: heavy letters, and dark words under white paint."""
+    drawn: dict[str, outlines.Draw] = dict(heavy.HEAVY)
+    drawn.update({name: draw for name, (draw, _words) in heavy.NOT_TOLD.items()})
+    drawn.update({name: draw for name, (draw, _words) in dark.SEEN.items()})
+    for name, cover in dark.COVERS.items():
+        for look_name, how in dark.LOOKS.items():
+            drawn[f"{look_name} words under {name}"] = dark._under(cover, how)
     for name, draw in drawn.items():
         pages[f"{name}, turned {rotation}"] = lambda d=draw, r=rotation: outlines._page(d, r)
 
