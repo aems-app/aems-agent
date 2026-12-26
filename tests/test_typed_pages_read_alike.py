@@ -76,7 +76,8 @@ _ON_A_VERY_LARGE_PAGE = {
 def _with_outlines(pages: dict[str, Page], rotation: int) -> None:
     """Pages with letters drawn as an outline or as shapes of their own (Type 3)."""
     drawn: dict[str, outlines.Draw] = {
-        "with a header in drawn shapes above a row of them": outlines._in_shapes
+        "with a header in drawn shapes above a row of them": outlines._in_shapes,
+        "small words under the outline of a row above them": outlines._small_words_under_thick_bars,
     }
     for name, row in outlines.ROWS.items():
         drawn[f"under a row of {name}"] = lambda page, row=row: outlines._hidden() + row(page)

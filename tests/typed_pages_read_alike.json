@@ -319,6 +319,14 @@
   "words": 5,
   "sha256": "375b5d9e1b41f2af3c291b2d921629ecf9e0c1d70c2cb89a1a0365ddd76ee113"
  },
+ "small words under the outline of a row above them, turned 0": {
+  "words": 33,
+  "sha256": "6959b05805191beca16e5482214bf10ad4e34d958faabdfcb5fc05870be7a2bc"
+ },
+ "small words under the outline of a row above them, turned 90": {
+  "words": 33,
+  "sha256": "6959b05805191beca16e5482214bf10ad4e34d958faabdfcb5fc05870be7a2bc"
+ },
  "under a bar with a white title, turned 0": {
   "words": 3,
   "sha256": "b6c40a59be3b35bfa001cd6bb92e20ab3eeab8070d7d1d233535a6c53d8dc7ff"
@@ -623,6 +631,14 @@
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
+ "with a header above a later line in heavy bold made with an outline, turned 0": {
+  "words": 13,
+  "sha256": "ebc59f0336b287ffb393a99f77523a1d3d95470ead5a1375b6df5519e80fa70e"
+ },
+ "with a header above a later line in heavy bold made with an outline, turned 90": {
+  "words": 13,
+  "sha256": "ebc59f0336b287ffb393a99f77523a1d3d95470ead5a1375b6df5519e80fa70e"
+ },
  "with a header above a row in bold made with an outline, turned 0": {
   "words": 13,
   "sha256": "67aa99c0ed0d4c2692df0a2e6eb8b1be940e2f5132a15d00568f7583ec69f8d1"
@@ -655,11 +671,27 @@
   "words": 9,
   "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
  },
+ "with a header under a later line in bold made with an outline, turned 0": {
+  "words": 13,
+  "sha256": "ebc59f0336b287ffb393a99f77523a1d3d95470ead5a1375b6df5519e80fa70e"
+ },
+ "with a header under a later line in bold made with an outline, turned 90": {
+  "words": 13,
+  "sha256": "ebc59f0336b287ffb393a99f77523a1d3d95470ead5a1375b6df5519e80fa70e"
+ },
  "with a header with a thin dark outline of its own, turned 0": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
  "with a header with a thin dark outline of its own, turned 90": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a heavy header made with a thick outline, written word by word, turned 0": {
+  "words": 8,
+  "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a heavy header made with a thick outline, written word by word, turned 90": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },

@@ -8,6 +8,13 @@ drawing order lists it as text, which was never counted as paint. So the blocks 
 coloured ground and the gaps for the white letters. The same row can be a font of drawn shapes
 (Type 3), which is what a browser writes for ``-webkit-text-stroke``.
 
+Defect class: VISIBLE WHITE WORDS WERE LOST BESIDE A LINE IN BOLD MADE WITH AN OUTLINE (found in this round).
+
+MuPDF gives an outline ten line widths of room for its sharp corners, and the first repair took all
+of that room for ink. A white table header was then lost when a line in such bold stood close above
+or below it and was written after it. Only a thick outline is given the room; a thin one keeps to
+the boxes of its letters.
+
 Defect class: BLACK WORDS DRAWN AS AN OUTLINE WERE READ UNDER THE BOX THAT COVERS THEM (1226G-READING-4).
 
 Whether a text lies under a box was asked from the place of its filled letters in the drawing
@@ -29,6 +36,9 @@ from tests.test_typed_page_read_as_the_server import (
 # In the colours of a content stream: fill, then outline.
 _WHITE, _DARK, _BLACK = "1 1 1 rg 1 1 1 RG", "0.1 0.2 0.6 rg 0.1 0.2 0.6 RG", "0 g 0 G"
 _BAR = "q 0.1 0.3 0.7 rg 60 636 340 21 re f Q\n"
+_TALL_BAR = "q 0.1 0.3 0.7 rg 60 600 340 80 re f Q\n"
+# Letters that reach under their line: the outline of these reaches furthest down.
+_BOLD = "Tryckspanning og jamvikt pq y"
 # A drawn shape, and the width its letter takes. This one is wider than that, as an outlined bar is.
 _BLOCK = ("-40 -350 340 1250 re f", 260)
 # One that lies wholly under the line its letter stands on.
@@ -152,6 +162,24 @@ def _word_by_word(look: str) -> str:
     )
 
 
+def _thick_bars_above(page: Any) -> str:
+    """A row of bars whose letters stand above the words; only their outline of 8 points lies on them."""
+    return f"q BT /helv 16 Tf 1 Tr 8 w {_DARK} 6 Tc 62 650 Td ({'|' * 30}) Tj ET Q\n"
+
+
+def _small_words_under_thick_bars(page: Any) -> str:
+    return _text(_WORDS, f"0 Tr {_WHITE}", size=8, at=(70, 641)) + _thick_bars_above(page)
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_small_white_words_under_the_outline_of_a_row_above_them_stay_out(rotation: int) -> None:
+    hidden = _page(_small_words_under_thick_bars, rotation)
+    without = _page(_thick_bars_above, rotation)
+    assert hidden.get_pixmap(dpi=150).samples == without.get_pixmap(dpi=150).samples
+    read = _read(hidden)
+    assert _PLAIN in read and _WORDS not in read
+
+
 def _in_shapes(page: Any) -> str:
     """A header in a font of drawn shapes, and a dark row in the same font close under it."""
     _drawn_font(page, _SMALL_SHAPE)
@@ -169,6 +197,9 @@ SEEN_WITH_OUTLINES: dict[str, Draw] = {
     "a bold header made with an outline, written word by word": lambda page: (
         _BAR + _word_by_word(f"2 Tr 0.36 w {_WHITE}")
     ),
+    "a heavy header made with a thick outline, written word by word": lambda page: (
+        _BAR + _word_by_word(f"2 Tr 1 w {_WHITE}")
+    ),
     "a header above a row in bold made with an outline": lambda page: (
         _BAR
         + _text(_WORDS, f"0 Tr {_WHITE}")
@@ -182,6 +213,16 @@ SEEN_WITH_OUTLINES: dict[str, Draw] = {
             f"2 Tr 0.36 w {_BLACK}",
             at=(75 + fitz.get_text_length(_WORDS, "helv", 12), 640),
         )
+    ),
+    "a header under a later line in bold made with an outline": lambda page: (
+        _TALL_BAR
+        + _text(_WORDS, f"0 Tr {_WHITE}")
+        + _text(_BOLD, f"2 Tr 0.36 w {_BLACK}", at=(70, 653))
+    ),
+    "a header above a later line in heavy bold made with an outline": lambda page: (
+        _TALL_BAR
+        + _text(_WORDS, f"0 Tr {_WHITE}")
+        + _text(_BOLD, f"2 Tr 0.5 w {_BLACK}", at=(70, 627))
     ),
     "a header on a page with a row of outlined bars": lambda page: (
         _BAR + _text(_WORDS, f"0 Tr {_WHITE}") + _row(1, base=560)
