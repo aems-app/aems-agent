@@ -121,7 +121,7 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-7"
+_PAGE_READING = "scan-text-8"
 # The modes that send a picture of a page. In every other mode the text is all the server gets.
 _PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 

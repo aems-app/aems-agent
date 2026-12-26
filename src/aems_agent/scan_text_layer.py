@@ -34,6 +34,34 @@ _STAMP_SAME_WORDS = 0.6
 _WHOLE_PAGE_MAX_SIDE_PX = 10_000
 
 
+def _turn_of(page: Any) -> tuple[float, float, float, float, float, float]:
+    """How a place on the page before it is turned lies on the drawn page.
+
+    The shift is taken from the size of the drawn page. ``rotation_matrix`` takes it from the page
+    without its unit (/UserUnit), which points beside a turned page that has one.
+    """
+    a, b, c, d, _, _ = page.rotation_matrix
+    width, height = float(page.rect.width), float(page.rect.height)
+    if abs(b) > 0.5:
+        width, height = height, width
+    return (
+        a,
+        b,
+        c,
+        d,
+        max(0.0, -a * width) + max(0.0, -c * height),
+        max(0.0, -b * width) + max(0.0, -d * height),
+    )
+
+
+def _unturned(page: Any) -> Any:
+    """The page before it is turned: what is on it is placed there.
+
+    Also for a page with a unit of its own (/UserUnit), where ``derotation_matrix`` points beside it.
+    """
+    return page.rect * ~fitz.Matrix(*_turn_of(page))
+
+
 def _last_picture_of_a_sheet(
     page: Any, log: list[Any], share: float = _SCAN_PICTURE_SHARE
 ) -> int | None:
@@ -41,7 +69,7 @@ def _last_picture_of_a_sheet(
     if not page.get_images():
         return None
     pictures = [at for at, (kind, _) in enumerate(log) if kind.startswith(("fill-im", "clip-im"))]
-    boxes = (fitz.Rect(log[at][1]) & page.rect * page.derotation_matrix for at in pictures)
+    boxes = (fitz.Rect(log[at][1]) & _unturned(page) for at in pictures)
     filled = sum(box.width * box.height for box in boxes if not box.is_empty)
     if filled < share * page.rect.width * page.rect.height:
         return None
@@ -59,7 +87,7 @@ def _is_scanned_sheet_with_text(page: Any) -> bool:
 
 
 def _in_the_margins(page: Any, words: list[Any]) -> bool:
-    paper = page.rect * page.derotation_matrix
+    paper = _unturned(page)
     side, end = _STAMP_MARGIN * paper.width, _STAMP_MARGIN * paper.height
     return all(
         right <= paper.x0 + side
@@ -123,7 +151,7 @@ def _places_to_clear(page: Any) -> list[Any]:
     # Both are places on the unturned page.
     boxes = [note.rect for note in page.annots(types=(fitz.PDF_ANNOT_FREE_TEXT,))]
     if not boxes:
-        return [page.rect * page.derotation_matrix]
+        return [_unturned(page)]
     texts = [fitz.Rect(at) for kind, at in page.get_bboxlog() if kind.endswith("-text")]
     return [text for text in texts if not any(text.intersects(box) for box in boxes)]
 

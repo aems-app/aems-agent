@@ -24,7 +24,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import fitz
 
-from aems_agent.scan_text_layer import _UNSEEN_ALPHA, whole_page_dpi
+from aems_agent.scan_text_layer import _UNSEEN_ALPHA, _turn_of, whole_page_dpi
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,12 @@ _MAX_COVERS = 64
 # than _GROUND_SHARE.
 _LETTER_CORE = 0.5
 _PAINT_MARGIN = 1.0
+# What ``get_texttrace`` calls text that is drawn as an outline.
+_OUTLINED = 1
+# MuPDF cuts the name of a font at this length. One of drawn shapes (Type 3) without a name of its own
+# is called "Type3" and its number.
+_FONT_NAME_LENGTH = 31
+_DRAWN_SHAPES = "Type3"
 # The small drawing, and one sharp enough to show the strokes of small type.
 _BACKGROUND_SAMPLE_DPI = 36
 _SHARP_DPI = 200
@@ -74,6 +80,8 @@ _LETTERS = fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES
 
 _Box = Tuple[float, float, float, float]
 _Turn = Tuple[float, float, float, float, float, float]
+# Paint over letters: where in the drawing order, its place, and the text it is the outline of.
+_Paint = Tuple[int, _Box, Optional[int]]
 
 
 class _Drawing(NamedTuple):
@@ -169,26 +177,6 @@ def _is_speck(span: Any) -> bool:
     )
 
 
-def _turn_of(page: Any) -> _Turn:
-    """How a place on the page before it is turned lies on the drawn page.
-
-    The shift is taken from the size of the drawn page. ``rotation_matrix`` takes it from the page
-    without its unit (/UserUnit), which points beside a turned page that has one.
-    """
-    a, b, c, d, _, _ = page.rotation_matrix
-    width, height = float(page.rect.width), float(page.rect.height)
-    if abs(b) > 0.5:
-        width, height = height, width
-    return (
-        a,
-        b,
-        c,
-        d,
-        max(0.0, -a * width) + max(0.0, -c * height),
-        max(0.0, -b * width) + max(0.0, -d * height),
-    )
-
-
 def _turned_by(turn: _Turn, box: _Box) -> _Box:
     a, b, c, d, e, f = turn
     xs = [a * x + c * y + e for x in box[::2] for y in box[1::2]]
@@ -220,9 +208,21 @@ def _core(part: _Box, upright: bool) -> _Box:
     return (left - _PAINT_MARGIN, top, right + _PAINT_MARGIN, bottom)
 
 
+def _is_drawn_text(kind: str) -> bool:
+    """Whether an entry of the drawing order is text that is drawn: filled, as an outline, or both."""
+    return kind.endswith("-text") and kind != "ignore-text"
+
+
 def _place(origin: Any) -> Tuple[float, float]:
     """Where a letter starts, as the text of a page and its drawing order both name it."""
     return (round(origin[0], 1), round(origin[1], 1))
+
+
+def _said(texts: List[Any]) -> List[Tuple[int, Tuple[float, float]]]:
+    """Each letter of the texts of one step in the drawing order, and where it starts."""
+    return [
+        (code, _place(origin)) for text in texts for code, _glyph, origin, _box in text["chars"]
+    ]
 
 
 def _cover(covers: List[_Box], box: _Box) -> bool:
@@ -261,7 +261,9 @@ class _DrawnPage:
         self._pictures = [(at, box) for at, (kind, box) in enumerate(self._log) if "image" in kind]
         self._fills = [(at, box) for at, (kind, box) in enumerate(self._log) if kind == "fill-path"]
         # Everything that is painted and is no text.
-        self._paints = [(at, box) for at, (kind, box) in enumerate(self._log) if "text" not in kind]
+        self._paints: List[_Paint] = [
+            (at, box, None) for at, (kind, box) in enumerate(self._log) if "text" not in kind
+        ]
         self._others: Dict[float, List[_Box]] = {}
         area = float(page.rect.width) * float(page.rect.height)
         pictured = sum((box[2] - box[0]) * (box[3] - box[1]) for _at, box in self._pictures)
@@ -275,8 +277,13 @@ class _DrawnPage:
         )
 
     @cached_property
+    def _small_dpi(self) -> int:
+        """The dots per inch of the small drawing: fewer on a very large page, as for every whole page."""
+        return _page_dpi(self._page, _BACKGROUND_SAMPLE_DPI)
+
+    @cached_property
     def _small(self) -> _Drawing:
-        return _drawing(self._page.get_pixmap(dpi=_BACKGROUND_SAMPLE_DPI, alpha=False))
+        return _drawing(self._page.get_pixmap(dpi=self._small_dpi, alpha=False))
 
     @cached_property
     def _turn(self) -> _Turn:
@@ -357,7 +364,7 @@ class _DrawnPage:
         parts = [_middle_part(letter["bbox"], upright) for letter in letters]
         # Dark words under a hatching are seen in its gaps; light ones are not told from the paper.
         if not letters or (
-            max(colour) > _DARK_TEXT and self._is_painted_over(letters, parts, upright)
+            max(colour) > _DARK_TEXT and self._is_painted_over(letters, parts, upright, ink)
         ):
             return False
         is_other = bytes(abs(value - ink) >= _SEEN_CONTRAST for value in range(256))
@@ -377,12 +384,68 @@ class _DrawnPage:
                 first.setdefault(_place(origin), text["seqno"])
         return first
 
-    def _is_painted_over(self, letters: List[Any], parts: List[_Box], upright: bool) -> bool:
+    @cached_property
+    def _drawn_shapes(self) -> set[str]:
+        """The names of the fonts of the page whose letters are drawn shapes (Type 3)."""
+        names = set()
+        for xref, _file, kind, name, *_ in self._page.get_fonts():
+            if kind == _DRAWN_SHAPES:
+                own = self._page.parent.xref_get_key(xref, "Name")[1] if xref > 0 else ""
+                names |= {name[:_FONT_NAME_LENGTH], own.lstrip("/")[:_FONT_NAME_LENGTH]}
+        return names - {""}
+
+    def _paints_beside_its_letters(self, text: Any) -> bool:
+        """Whether a text is an outline, or its font one of drawn shapes."""
+        font = str(text["font"])
+        return bool(
+            text["type"] == _OUTLINED
+            or font.startswith(_DRAWN_SHAPES)
+            or font in self._drawn_shapes
+        )
+
+    @cached_property
+    def _text_paint(self) -> List[Tuple[float, _Paint]]:
+        """The letters whose ink is not kept inside their boxes, each with its brightness.
+
+        An outline lies around the shape of a letter, and a font of drawn shapes (Type 3) draws
+        what it likes: a row of such letters can be a row of blocks. The box of a letter is made
+        from the width and the height its font says, so it is given the room by which the drawn
+        box of its text is larger than the letters of that text; no ink is outside that. An outline
+        that repeats the text drawn just before it, letter for letter, is the outline of that text.
+        """
+        steps: Dict[int, List[Any]] = {}
+        for text in self._page.get_texttrace():
+            steps.setdefault(text["seqno"], []).append(text)
+        paint: List[Tuple[float, _Paint]] = []
+        for at, texts in steps.items():
+            boxes = [char[3] for text in texts for char in text["chars"]]
+            if not boxes or not any(map(self._paints_beside_its_letters, texts)):
+                continue
+            left, top, right, bottom = self._log[at][1]
+            wider = max(
+                0.0, min(box[0] for box in boxes) - left, right - max(box[2] for box in boxes)
+            )
+            higher = max(
+                0.0, min(box[1] for box in boxes) - top, bottom - max(box[3] for box in boxes)
+            )
+            outline_of = at - 1 if _said(steps.get(at - 1, [])) == _said(texts) else None
+            for text in filter(self._paints_beside_its_letters, texts):
+                red, green, blue = (round(255 * part) for part in text["color"])
+                bright = _luminance((red, green, blue))
+                for _code, _glyph, _origin, box in text["chars"]:
+                    reach = (box[0] - wider, box[1] - higher, box[2] + wider, box[3] + higher)
+                    paint.append((bright, (at, reach, outline_of)))
+        return paint
+
+    def _is_painted_over(
+        self, letters: List[Any], parts: List[_Box], upright: bool, ink: float
+    ) -> bool:
         """Whether something was painted on the middle of a letter after that letter. In doubt it was.
 
         What is painted there later lies over the letters and is no ground they stand on: the gaps
         of a hatching, the rules of a table, the bars of a chart. A line under the words and the bar
-        of the next row lie beside the middle part. Other text is no paint: ``_other_ink`` has it.
+        of the next row lie beside the middle part. Other text is no paint, ``_other_ink`` has it,
+        unless it paints beside its letters in another colour than ``ink``: ``_text_paint``.
         Each letter is judged alone, on its own middle half and by its own place in the drawing
         order: a program that paints box, words, box, words along a line puts the next box beside
         the last letter, later than it. The second letter of a ligature has no place of its own in
@@ -394,7 +457,12 @@ class _DrawnPage:
             max(part[2] for part in parts) + _PAINT_MARGIN,
             max(part[3] for part in parts) + _PAINT_MARGIN,
         )
-        near = [(at, paint) for at, paint in self._paints if _touches(area, paint)]
+        near = [paint for paint in self._paints if _touches(area, paint[1])]
+        near += [
+            paint
+            for bright, paint in self._text_paint
+            if abs(bright - ink) > _UNSEEN_CONTRAST and _touches(area, paint[1])
+        ]
         if not near:
             return False
         dates = [self._drawn_at.get(_place(letter["origin"])) for letter in letters]
@@ -404,7 +472,10 @@ class _DrawnPage:
         for part, date in zip(parts, dates):
             drawn = drawn if date is None else date
             core = _core(part, upright)
-            if any(at > drawn and _touches(core, paint) for at, paint in near):
+            if any(
+                at > drawn and outline_of != drawn and _touches(core, paint)
+                for at, paint, outline_of in near
+            ):
                 return True
         return False
 
@@ -493,7 +564,7 @@ class _DrawnPage:
         texts = (
             at
             for at, (kind, text) in enumerate(self._log)
-            if kind == "fill-text" and _touches(box, text)
+            if _is_drawn_text(kind) and _touches(box, text)
         )
         drawn = next(texts, len(self._log))
         covers = [area for at, area in touching if at > drawn]
@@ -529,7 +600,7 @@ class _DrawnPage:
     def _pixels(self, box: _Box) -> Tuple[int, int, int, int]:
         """The pixels of the small drawing under ``box``."""
         left, top, right, bottom = (
-            side * _BACKGROUND_SAMPLE_DPI / 72.0 for side in _turned_by(self._turn, box)
+            side * self._small_dpi / 72.0 for side in _turned_by(self._turn, box)
         )
         return (
             max(0, math.floor(left)),

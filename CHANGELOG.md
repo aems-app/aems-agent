@@ -22,7 +22,18 @@ The agent still uses API version `1.0.0` and grading bundle version `1`.
   table row are kept, also on a page with a large figure. White words under something that was
   painted after them (a filled box, a hatching, the bars of a chart) are left out. 0.5.6 left
   out white, tiny, covered and invisible words only. Pages kept from before are made again.
-  AEMS and the agent each hold the same test of 112 pages with the words both must read.
+  AEMS and the agent each hold the same test of 172 pages with the words both must read.
+- White words under a row of letters drawn as an outline, or as shapes of their own (a Type 3
+  font), are left out: such a row shows as dark blocks and nobody sees the words under it. A
+  header with an outline, and a bold header made with an outline, are kept. Black words drawn
+  as an outline only are left out under the box that covers them, as filled ones are.
+- A scanned page that is turned and has a unit of its own (`/UserUnit`) is sent without the
+  text a scanner put behind its picture, as every other scan is. Its text stayed, so a
+  handwritten sheet could count as typed. A scan with the usual unit is handled exactly as
+  before, at every turn.
+- A very large page (a unit of its own times a large size) is looked at in a drawing of at
+  most 10 000 px on its longest side when the agent asks whether a white word is seen. One
+  such page took over 1 GB of memory.
 - A page that goes out with its picture names every word on it (`all_text`) when some were
   left out of its text. AEMS compares the mask over a name on the picture with these words, so
   a name in a white heading on a photo stops the booklet as it did with 0.5.6. AEMS reads
