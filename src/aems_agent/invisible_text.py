@@ -72,6 +72,11 @@ _OUTLINED = 1
 # is called "Type3" and its number.
 _FONT_NAME_LENGTH = 31
 _DRAWN_SHAPES = "Type3"
+# Of the size of its letters: a text whose drawn box is larger than its letters by more paints far
+# beside them, as the thick outline of a row of blocks does. MuPDF makes the box of an outline ten
+# line widths larger for sharp corners, and up to a point for whole pixels, so bold made with an
+# outline (a line of a twentieth of the size at most) stays under it.
+_FAR_BESIDE = 0.75
 # The small drawing, and one sharp enough to show the strokes of small type.
 _BACKGROUND_SAMPLE_DPI = 36
 _SHARP_DPI = 200
@@ -410,8 +415,11 @@ class _DrawnPage:
         An outline lies around the shape of a letter, and a font of drawn shapes (Type 3) draws
         what it likes: a row of such letters can be a row of blocks. The box of a letter is made
         from the width and the height its font says, so it is given the room by which the drawn
-        box of its text is larger than the letters of that text; no ink is outside that. An outline
-        that repeats the text drawn just before it, letter for letter, is the outline of that text.
+        box of its text is larger than the letters of that text; no ink is outside that. A text
+        whose drawn box is only a little larger is not given it: the box of a thin outline is
+        larger by far more than its ink, and with that room a line in bold made with an outline
+        took the white header beside it out. An outline that repeats the text drawn just before
+        it, letter for letter, is the outline of that text.
         """
         steps: Dict[int, List[Any]] = {}
         for text in self._page.get_texttrace():
@@ -428,6 +436,9 @@ class _DrawnPage:
             higher = max(
                 0.0, min(box[1] for box in boxes) - top, bottom - max(box[3] for box in boxes)
             )
+            size = max(max(box[2] - box[0], box[3] - box[1]) for box in boxes)
+            if max(wider, higher) <= _FAR_BESIDE * size:
+                wider = higher = 0.0
             outline_of = at - 1 if _said(steps.get(at - 1, [])) == _said(texts) else None
             for text in filter(self._paints_beside_its_letters, texts):
                 red, green, blue = (round(255 * part) for part in text["color"])
