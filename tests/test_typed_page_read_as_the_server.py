@@ -13,7 +13,7 @@ from typing import Any
 import fitz  # PyMuPDF
 import pytest
 
-from aems_agent.invisible_text import text_a_reader_sees
+from aems_agent.invisible_text import is_invisible_span, text_a_reader_sees
 
 _PLAIN = "Jamvikt ger momentet"
 _WORDS = "Rorelsen sker i planet 5"
@@ -279,6 +279,20 @@ def test_a_page_whose_colours_cannot_be_looked_at_keeps_its_black_words(
     page = _page(HIDDEN["black on black"])
     monkeypatch.setattr(page, "get_pixmap", lambda **_look: 1 / 0)
     assert _WORDS in _read(page)
+
+
+def test_a_page_that_is_drawn_without_colours_keeps_its_black_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    page = _page(HIDDEN["black on black"])
+    grey = fitz.Pixmap(fitz.csGRAY, fitz.IRect(0, 0, 10, 10))
+    monkeypatch.setattr(page, "get_pixmap", lambda **_look: grey)
+    assert _WORDS in _read(page)
+
+
+def test_text_without_a_colour_is_kept() -> None:
+    assert not is_invisible_span({"text": _WORDS})
+    assert not is_invisible_span({"text": _WORDS}, (255, 255, 255))
 
 
 def test_an_ordinary_page_is_looked_at_once_and_small(monkeypatch: pytest.MonkeyPatch) -> None:

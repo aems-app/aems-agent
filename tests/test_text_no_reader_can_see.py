@@ -273,13 +273,6 @@ def test_text_outside_the_page_is_no_reason_to_fail() -> None:
     assert not _DrawnPage(_page(lambda page: None)).hides(span)
 
 
-def test_an_ordinary_page_is_not_drawn_to_read_its_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Drawing costs time on every typed page, so it needs a reason: black text gives none."""
-    page = _page(lambda page: page.insert_text((72, 200), "The rope is stiff."))
-    monkeypatch.setattr(page, "get_pixmap", lambda *_a, **_k: pytest.fail("drawn"))
-    assert "stiff" in text_a_reader_sees(page)
-
-
 @pytest.mark.parametrize(
     "span",
     [
