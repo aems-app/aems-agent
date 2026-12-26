@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 import fitz  # PyMuPDF
 from PIL import Image
 
+from aems_agent.grader_orders import orders_the_grader
 from aems_agent.invisible_text import text_a_reader_sees
 from aems_agent.pdf_integrity import PdfIntegrity, document_integrity
 from aems_agent.scan_text_layer import (
@@ -120,7 +121,7 @@ def _page_has_images(page: Any) -> bool:
         return False
 
 
-_PAGE_READING = "scan-text-5"
+_PAGE_READING = "scan-text-6"
 # The modes that send a picture of a page. In every other mode the text is all the server gets.
 _PICTURE_STRATEGIES = frozenset({"multimodal", "smart"})
 
@@ -136,7 +137,8 @@ def get_cache_key(
     """Build a cache key from source bytes, suffix and request parameters."""
     digest = source_pdf_sha256 or hashlib.sha256(pdf_path.read_bytes()).hexdigest()
     # The last part names how pages are read: a bundle kept by an agent that read them another
-    # way (with the scanner's text of a scan, or words no reader can see) is made again.
+    # way (with the scanner's text of a scan, with words no reader can see, or without a look
+    # for an order to the grader) is made again.
     params = f"{strategy}:{dpi}:{max_pages}:{_PAGE_READING}"
     raw = f"{digest}|{pdf_path.suffix.lower()}|{params}"
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -204,6 +206,26 @@ def _typed_over_pictures(doc: Any, texts: list[str]) -> list[int]:
         return typed_over_pictures(doc, dict(enumerate(texts, start=1)))
     except Exception as exc:
         logger.warning("The pictures could not be compared (%s)", type(exc).__name__)
+        return []
+
+
+def _orders_to_the_grader(doc: Any, scans: frozenset[int], pages_sent: int) -> list[int]:
+    """The pages, from 1, whose typed text tells the grader what to do.
+
+    All text of a page is searched, also the words no reader can see: they are not sent, so AEMS
+    cannot find an order in them. A sheet that goes out as its picture has no typed text. A
+    search that fails names no page: the bundle is made all the same.
+    """
+    try:
+        return [
+            number
+            for number in range(1, pages_sent + 1)
+            if number not in scans and orders_the_grader(doc[number - 1].get_text("text"))
+        ]
+    except Exception as exc:
+        logger.warning(
+            "The pages could not be searched for an order to the grader (%s)", type(exc).__name__
+        )
         return []
 
 
@@ -285,6 +307,8 @@ def generate_bundle(
         total_pages = len(doc)
         pages_to_process = min(total_pages, max_pages) if max_pages else total_pages
 
+        # Before words are left out of the text that is sent.
+        orders = _orders_to_the_grader(doc, scans, pages_to_process)
         texts = [_page_text(doc[i], scans) for i in range(pages_to_process)]
 
         pages: List[Dict[str, Any]] = []
@@ -429,6 +453,8 @@ def generate_bundle(
         named = _typed_over_pictures(doc, texts)
         if named:
             bundle["metadata"]["typed_over_pictures"] = named
+        if orders:
+            bundle["metadata"]["order_to_the_grader"] = orders
 
         # Calculate size and update
         bundle_json = json.dumps(bundle, ensure_ascii=False)
