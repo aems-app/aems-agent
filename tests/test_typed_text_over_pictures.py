@@ -37,6 +37,17 @@ def _sheet(page: Any, number: int) -> None:
     page.insert_image(page.rect, pixmap=_picture(number))
 
 
+def _with_margins(share: float) -> Step:
+    """The picture of the paper is ``share`` of the page, with paper left free around it."""
+
+    def _smaller(page: Any, number: int) -> None:
+        side = (1 - share**0.5) / 2
+        box = page.rect + (side * 595, side * 842, -side * 595, -side * 842)
+        page.insert_image(box, pixmap=_picture(number), keep_proportion=False)
+
+    return _smaller
+
+
 def _logo(page: Any, number: int) -> None:
     logo = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 40, 12))
     logo.clear_with(90)
@@ -65,6 +76,29 @@ def _line_across(page: Any, number: int) -> None:
 
 def _layer(page: Any, number: int) -> None:
     page.insert_text((60, 300), READ[number % 4], render_mode=3)
+
+
+def _second_layer(page: Any, number: int) -> None:
+    page.insert_text((60, 340), READ[(number + 1) % 4], render_mode=3)
+
+
+def _white(page: Any, number: int) -> None:
+    page.insert_text((60, 300), READ[number % 4], color=(1, 1, 1))
+
+
+def _labels(page: Any, number: int) -> None:
+    """What a student typed on a figure: drawn on it, and other words on each figure."""
+    words = READ[number % 4].split()
+    for row in range(3):
+        page.insert_text((180, 330 + 30 * row), " ".join(words[4 * row : 4 * row + 4]))
+
+
+def _title(page: Any, number: int) -> None:
+    page.insert_text((60, 25), f"Figur {number}. Nat och laster")
+
+
+def _turned(page: Any, number: int) -> None:
+    page.set_rotation(90)
 
 
 def _stamp(page: Any, number: int) -> None:
@@ -105,8 +139,35 @@ def _named(source: Path, strategy: str = "smart") -> list[int] | None:
         # The backs of the sheets are empty.
         ([[_sheet, _clear_text], [_sheet], [_sheet, _clear_text], [_sheet]], [1, 3]),
         ([[_answer], [_sheet, _clear_text], [_sheet, _clear_text]], [2, 3]),
+        # 0.5.7, as AEMS since its release 17: the note also sees a scan with wide margins, and
+        # sheets that follow typed pages.
+        ([[_with_margins(0.78), _layer]] * 4, [1, 2, 3, 4]),
+        ([[_with_margins(0.6), _clear_text]] * 4, [1, 2, 3, 4]),
+        ([[_with_margins(0.5), _layer]] * 4, [1, 2, 3, 4]),
+        ([[_answer]] * 3 + [[_sheet, _clear_text]] * 2, [4, 5]),
+        ([[_answer]] * 3 + [[_with_margins(0.6), _layer]] * 3, [4, 5, 6]),
+        ([[_line_across, _with_margins(0.6)]] * 4, [1, 2, 3, 4]),
+        ([[_with_margins(0.6), _layer, _turned]] * 4, [1, 2, 3, 4]),
+        ([[_with_margins(0.6), _layer, _second_layer, _line_across]] * 4, [1, 2, 3, 4]),
+        ([[_answer]] * 3 + [[_sheet, _labels, _title]] * 2, [4, 5]),
     ],
-    ids=["clear text", "line across", "mark of the app", "one page", "empty backs", "typed cover"],
+    ids=[
+        "clear text",
+        "line across",
+        "mark of the app",
+        "one page",
+        "empty backs",
+        "typed cover",
+        "margins 78 %",
+        "margins 60 %",
+        "margins 50 %",
+        "after typed pages",
+        "margins after typed pages",
+        "margins, text under the picture",
+        "margins, turned",
+        "margins, one typed line on the scan",
+        "typed on whole sheets",
+    ],
 )
 def test_a_scan_that_is_read_as_typed_is_named(
     tmp_path: Path, pages: list[list[Step]], named: list[int]
@@ -125,6 +186,14 @@ def test_a_scan_that_is_read_as_typed_is_named(
         [[_sheet, _line_across], [_answer], [_answer]],
         [[_background, _answer]] * 4,
         [[_background, _answer, _figure]] * 4,
+        [[_answer]] * 3 + [[_with_margins(0.6), _caption]] * 3,
+        [[_answer]] * 3 + [[_with_margins(0.6), _line_across]],
+        # A figure with typed labels on it is no scan (AEMS 1226-SCAN-NOTE-ON-FIGURE-PAGES).
+        [[_answer]] * 3 + [[_with_margins(0.45), _labels, _title]] * 2,
+        [[_answer]] * 3 + [[_with_margins(0.6), _labels, _title]] * 2,
+        [[_answer]] * 3 + [[_with_margins(0.6), _labels, _title, _turned]] * 2,
+        [[_with_margins(0.6), _labels]] * 4,
+        [[_with_margins(0.6), _layer, _labels, _line_across]] * 4,
     ],
     ids=[
         "typed",
@@ -135,6 +204,13 @@ def test_a_scan_that_is_read_as_typed_is_named(
         "cover",
         "background",
         "background and figures",
+        "figures of half a page",
+        "one photo with text",
+        "labels on figures of half a page",
+        "labels on larger figures",
+        "labels on figures, turned",
+        "labels on every figure",
+        "more typed than hidden on the figures",
     ],
 )
 def test_a_typed_report_gets_no_note(tmp_path: Path, pages: list[list[Step]]) -> None:
@@ -149,8 +225,10 @@ def test_a_typed_report_gets_no_note(tmp_path: Path, pages: list[list[Step]]) ->
         [[_sheet, _stamp]] * 4,
         [[_sheet, _layer, _stamp]] * 4,
         [[_sheet, _line_across], [_sheet], [_sheet], [_sheet]],
+        # White words over the picture are not sent, so the page goes out as its picture.
+        [[_with_margins(0.6), _white]] * 4,
     ],
-    ids=["no text", "layer", "stamp", "layer and stamp", "typed on the first sheet"],
+    ids=["no text", "layer", "stamp", "layer and stamp", "typed on the first sheet", "white"],
 )
 def test_a_scan_that_is_read_from_its_pictures_gets_no_note(
     tmp_path: Path, pages: list[list[Step]]
