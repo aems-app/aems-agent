@@ -631,6 +631,22 @@
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
  },
+ "with a header 30 points above a row of outlined bars, turned 0": {
+  "words": 9,
+  "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
+ },
+ "with a header 30 points above a row of outlined bars, turned 90": {
+  "words": 9,
+  "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
+ },
+ "with a header 40 points under a row of outlined bars, turned 0": {
+  "words": 9,
+  "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
+ },
+ "with a header 40 points under a row of outlined bars, turned 90": {
+  "words": 9,
+  "sha256": "c87d887b2ca59895ec4a08c3d4d7c8244a08bce3997b6c7cf6d3e91bdf17af60"
+ },
  "with a header above a later line in heavy bold made with an outline, turned 0": {
   "words": 13,
   "sha256": "ebc59f0336b287ffb393a99f77523a1d3d95470ead5a1375b6df5519e80fa70e"
@@ -647,6 +663,14 @@
   "words": 13,
   "sha256": "67aa99c0ed0d4c2692df0a2e6eb8b1be940e2f5132a15d00568f7583ec69f8d1"
  },
+ "with a header after drawn shapes that hang over to the other side, turned 0": {
+  "words": 9,
+  "sha256": "c1994fee8f47ef4782830c49363a7c3cfc72f65a9e0b4a01855ac8a9db0b8ee8"
+ },
+ "with a header after drawn shapes that hang over to the other side, turned 90": {
+  "words": 9,
+  "sha256": "c1994fee8f47ef4782830c49363a7c3cfc72f65a9e0b4a01855ac8a9db0b8ee8"
+ },
  "with a header before words in bold made with an outline, turned 0": {
   "words": 10,
   "sha256": "b049b24934f1ac11b28504f3c4007d462f3a8ac3dc7be48bd8910a44d1a69467"
@@ -662,6 +686,118 @@
  "with a header in drawn shapes above a row of them, turned 90": {
   "words": 6,
   "sha256": "65bd7b1b821cd3a60aee01199ad15b5bfa488a1dae259d4ebb298ebabbe86416"
+ },
+ "with a header of 10 points above a row in a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in bold made with a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in bold made with a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in bold made with an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 10 points above a row in bold made with an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 12 points close above a row in bold made with a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 12 points close above a row in bold made with a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 7 points close above a row in bold made with an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 7 points close above a row in bold made with an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in bold made with a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in bold made with a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in bold made with an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 8 points above a row in bold made with an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in bold made with a hairline, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in bold made with a hairline, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in bold made with an outline of one point, turned 0": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
+ },
+ "with a header of 9 points above a row in bold made with an outline of one point, turned 90": {
+  "words": 14,
+  "sha256": "e290dbf2bcd8309c6043e4776cb643af210a7cfee5ccbc8304a4270b6fa35ab4"
  },
  "with a header on a page with a row of outlined bars, turned 0": {
   "words": 9,
@@ -694,6 +830,30 @@
  "with a heavy header made with a thick outline, written word by word, turned 90": {
   "words": 8,
   "sha256": "513908e06efbd82d251e43d0c04ee4dc7758b6e5f8ef5c6bbcb34aea99733f34"
+ },
+ "with a table of 10 points written cell by cell, turned 0": {
+  "words": 15,
+  "sha256": "30b94fd8c5bbe58685032aeb4955ea28d5195f07e7438dbe6fd613a1f79ef6a2"
+ },
+ "with a table of 10 points written cell by cell, turned 90": {
+  "words": 15,
+  "sha256": "30b94fd8c5bbe58685032aeb4955ea28d5195f07e7438dbe6fd613a1f79ef6a2"
+ },
+ "with a table of 11 points written cell by cell, turned 0": {
+  "words": 15,
+  "sha256": "30b94fd8c5bbe58685032aeb4955ea28d5195f07e7438dbe6fd613a1f79ef6a2"
+ },
+ "with a table of 11 points written cell by cell, turned 90": {
+  "words": 15,
+  "sha256": "30b94fd8c5bbe58685032aeb4955ea28d5195f07e7438dbe6fd613a1f79ef6a2"
+ },
+ "with a table of 9 points written cell by cell, turned 0": {
+  "words": 15,
+  "sha256": "30b94fd8c5bbe58685032aeb4955ea28d5195f07e7438dbe6fd613a1f79ef6a2"
+ },
+ "with a table of 9 points written cell by cell, turned 90": {
+  "words": 15,
+  "sha256": "30b94fd8c5bbe58685032aeb4955ea28d5195f07e7438dbe6fd613a1f79ef6a2"
  },
  "with an underlined header, turned 0": {
   "words": 8,

@@ -12,8 +12,16 @@ Defect class: VISIBLE WHITE WORDS WERE LOST BESIDE A LINE IN BOLD MADE WITH AN O
 
 MuPDF gives an outline ten line widths of room for its sharp corners, and the first repair took all
 of that room for ink. A white table header was then lost when a line in such bold stood close above
-or below it and was written after it. Only a thick outline is given the room; a thin one keeps to
-the boxes of its letters.
+or below it and was written after it.
+
+Defect class: VISIBLE WHITE WORDS WERE LOST BESIDE A LINE IN BOLD MADE WITH AN OUTLINE OF ONE POINT OR A HAIRLINE (review of this round).
+
+The second repair gave the room to every outline whose drawn box is larger than its letters by
+three quarters of their size. An outline of one point, the width a PDF has when it sets none, and
+a hairline (width 0) both get a box ten points larger, which is more than that at every usual size
+of type: the header of a table was lost above a row in such bold. The ink of an outline lies half a
+line width beside its letter, a twentieth of the room, and only that counts. So the header is also
+read near a row of blocks, which took it out up to 50 points away.
 
 Defect class: BLACK WORDS DRAWN AS AN OUTLINE WERE READ UNDER THE BOX THAT COVERS THEM (1226G-READING-4).
 
@@ -45,6 +53,18 @@ _BLOCK = ("-40 -350 340 1250 re f", 260)
 _BLOCK_BELOW = ("-40 -1600 340 1250 re f", 260)
 # One that stays inside its width.
 _SMALL_SHAPE = ("175 0 150 700 re f", 500)
+# One that hangs over to the left of its letter, as a mark before a heading does.
+_MARK = ("-500 0 600 700 re f", 260)
+# A row of a table, and the cells of its header.
+_SUM = "Summa 12,5 kN och 14,0 MPa"
+_CELLS = ("Last [kN]", "Moment [kNm]", "Resultat")
+# Bold as programs for reports make it. One point is the width of a PDF that sets none; 0 is a hairline.
+_BOLD_LOOKS = {
+    "bold made with an outline of one point": "2 Tr 1 w",
+    "bold made with a hairline": "2 Tr 0 w",
+    "an outline of one point": "1 Tr 1 w",
+    "a hairline": "1 Tr 0 w",
+}
 Draw = Callable[[Any], str]
 
 
@@ -180,6 +200,32 @@ def test_small_white_words_under_the_outline_of_a_row_above_them_stay_out(rotati
     assert _PLAIN in read and _WORDS not in read
 
 
+def _small_table(size: float, look: str, pitch: float = 1.6) -> Draw:
+    """A white header on its bar and a row in ``look`` under it, ``pitch`` sizes from line to line."""
+    return lambda page: (
+        _BAR
+        + _text(_WORDS, f"0 Tr {_WHITE}", size=size)
+        + _text(_SUM, f"{look} {_BLACK}", size=size, at=(70, 640 - pitch * size))
+    )
+
+
+def _table_by_cells(size: float) -> Draw:
+    """A table written cell by cell: white header cells on a bar, a row in bold, a plain row."""
+    row = 1.6 * size
+    cells = [
+        _text(cell, look, size=size, at=(76 + 120 * column, 700 - row * line + 0.32 * row))
+        for line, (look, words) in enumerate(
+            [
+                (f"0 Tr {_WHITE}", _CELLS),
+                (f"2 Tr 1 w {_BLACK}", ("12,5", "30,1", "godkand")),
+                (f"0 Tr {_BLACK}", ("14,0", "33,7", "ej godkand")),
+            ]
+        )
+        for column, cell in enumerate(words)
+    ]
+    return lambda page: f"q 0.1 0.25 0.5 rg 70 700 360 {row} re f Q\n" + "".join(cells)
+
+
 def _in_shapes(page: Any) -> str:
     """A header in a font of drawn shapes, and a dark row in the same font close under it."""
     _drawn_font(page, _SMALL_SHAPE)
@@ -227,6 +273,27 @@ SEEN_WITH_OUTLINES: dict[str, Draw] = {
     "a header on a page with a row of outlined bars": lambda page: (
         _BAR + _text(_WORDS, f"0 Tr {_WHITE}") + _row(1, base=560)
     ),
+    "a header 30 points above a row of outlined bars": lambda page: (
+        _BAR + _text(_WORDS, f"0 Tr {_WHITE}") + _row(1, base=609)
+    ),
+    "a header 40 points under a row of outlined bars": lambda page: (
+        _BAR + _text(_WORDS, f"0 Tr {_WHITE}") + _row(1, base=679)
+    ),
+    **{
+        f"a header of {size} points above a row in {name}": _small_table(size, look)
+        for size in (8, 9, 10)
+        for name, look in _BOLD_LOOKS.items()
+    },
+    "a header of 7 points close above a row in bold made with an outline of one point": (
+        _small_table(7, "2 Tr 1 w", pitch=1.3)
+    ),
+    "a header of 12 points close above a row in bold made with a hairline": (
+        _small_table(12, "2 Tr 0 w", pitch=1.25)
+    ),
+}
+# Tables whose row in bold is made with an outline of one point, by the size of their type.
+TABLES: dict[str, Draw] = {
+    f"a table of {size} points written cell by cell": _table_by_cells(size) for size in (9, 10, 11)
 }
 
 
@@ -234,6 +301,33 @@ SEEN_WITH_OUTLINES: dict[str, Draw] = {
 @pytest.mark.parametrize("draw", SEEN_WITH_OUTLINES.values(), ids=SEEN_WITH_OUTLINES.keys())
 def test_white_words_with_outlines_beside_them_are_read(draw: Draw, rotation: int) -> None:
     assert _WORDS in _read(_page(draw, rotation))
+
+
+def _after_a_mark(page: Any) -> str:
+    """A header and, written after it, two drawn shapes before it that hang over to the other side.
+
+    The drawn box of the shapes is 7 points larger than their letters on the left only. The room
+    is given on both sides, so with it the letters would reach the header on their right.
+    """
+    _drawn_font(page, _MARK)
+    mark = f"q BT /T3 12 Tf {_DARK} 60.5 640 Td (aa) Tj ET Q\n"
+    return _BAR + _text(_WORDS, f"0 Tr {_WHITE}") + mark
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_a_header_is_read_after_drawn_shapes_that_hang_over_to_the_other_side(
+    rotation: int,
+) -> None:
+    assert _WORDS in _read(_page(_after_a_mark, rotation))
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+@pytest.mark.parametrize("draw", TABLES.values(), ids=TABLES.keys())
+def test_the_header_cells_of_a_table_are_read_above_a_row_in_bold(
+    draw: Draw, rotation: int
+) -> None:
+    read = _read(_page(draw, rotation))
+    assert [cell for cell in _CELLS if cell not in read] == []
 
 
 @pytest.mark.parametrize("rotation", [0, 90])
