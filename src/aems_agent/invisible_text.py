@@ -68,6 +68,8 @@ _GROUND_SHARE = 0.55
 _MAX_COVERS = 64
 # More looks at one page drawn without a text than this are not taken; nothing more is told then.
 _MAX_LOOKS_WITHOUT = 24
+# With more paint on a page than this, a small drawing is cheaper than going through it.
+_MANY_PAINTS = 1000
 # In points: paint this near the middle part of the letters lies on it in the drawn page.
 # The middle half of a letter along its line. The box of the next words begins on the edge of the
 # last letter before it. Paint that leaves this half of every letter free fills less of the letters
@@ -359,6 +361,11 @@ class _DrawnPage:
             return []
         return [(at, box) for at, box in self._pictures if self._contrast(box) == 0]
 
+    @cached_property
+    def _all_paint(self) -> List[Tuple[int, _Box]]:
+        """Everything the page draws but its pictures, in the order it is drawn."""
+        return [(at, area) for at, (kind, area) in enumerate(self._log) if "image" not in kind]
+
     def hides(self, span: Any) -> bool:
         """Whether nobody can see this span. In doubt it is visible."""
         box = _extract_span_bbox(span)
@@ -388,10 +395,12 @@ class _DrawnPage:
         A thick line, letters drawn as an outline or as shapes, and a shading can cover a text.
         Their boxes do not tell it: the box of a frame lies over the words in it. So the page must
         be drawn exactly the same without the text, also where an odd font draws beside its boxes.
-        That is asked only where the place is blank: it takes a copy of the page.
+        That is asked only where the place is blank: it takes a copy of the page. A figure can have
+        many thousand strokes to go through for every word, so there the small drawing is asked first.
         """
-        paints = [(at, area) for at, (kind, area) in enumerate(self._log) if "image" not in kind]
-        if not (self._is_covered(box, paints) and self._is_blank(box)):
+        if len(self._all_paint) > _MANY_PAINTS and not self._may_be_blank(box):
+            return False
+        if not (self._is_covered(box, self._all_paint) and self._is_blank(box)):
             return False
         letters = [char for char in span["chars"] if char["c"].strip()]
         cores = [
@@ -776,12 +785,16 @@ class _DrawnPage:
             max(abs(ours - theirs) for ours, theirs in zip(colour, place)) <= _UNSEEN_CONTRAST
         )
 
+    def _may_be_blank(self, box: _Box) -> bool:
+        """Whether the small drawing has one colour there: the cheap half of ``_is_blank``."""
+        contrast = self._contrast(box)
+        return contrast is not None and contrast <= _UNSEEN_CONTRAST
+
     def _is_blank(self, box: _Box) -> bool:
         """Whether the drawn page has one colour there, as far as a reader can tell.
 
         The small drawing decides first; thin strokes are pale in it, so a sharp one confirms."""
-        contrast = self._contrast(box)
-        if contrast is None or contrast > _UNSEEN_CONTRAST:
+        if not self._may_be_blank(box):
             return False
         turned = _turned_by(self._turn, box)
         sharp = _drawing(

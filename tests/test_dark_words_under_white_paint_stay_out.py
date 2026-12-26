@@ -16,6 +16,7 @@ from typing import Any
 import fitz  # PyMuPDF
 import pytest
 
+from aems_agent import invisible_text
 from tests.test_typed_page_read_as_the_server import (
     _PLAIN,
     _WORDS,
@@ -116,3 +117,21 @@ def test_words_that_cannot_be_taken_out_of_the_page_are_read(
     monkeypatch.setattr(fitz.Page, "apply_redactions", _take_nothing_out)
     read = _read(page)
     assert _PLAIN in read and _WORDS in read
+
+
+def test_a_seen_word_is_not_looked_for_under_the_paint_of_a_figure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A drawing of many thousand strokes is not gone through again for every word on its page."""
+    asked: list[int] = []
+    is_covered = invisible_text._DrawnPage._is_covered
+
+    def spy(self: Any, box: Any, areas: Any) -> bool:
+        asked.append(len(areas))
+        return bool(is_covered(self, box, areas))
+
+    monkeypatch.setattr(invisible_text._DrawnPage, "_is_covered", spy)
+    strokes = "".join(f"{60 + i % 300} 300 m {65 + i % 300} 304 l S\n" for i in range(1500))
+    page = _page(lambda _page: _text(_WORDS, LOOKS["black"]) + strokes, 0)
+    assert _WORDS in _read(page)
+    assert asked and max(asked) < 1500
