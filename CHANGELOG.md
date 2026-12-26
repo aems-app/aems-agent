@@ -4,7 +4,7 @@ All notable changes to `aems-agent` are recorded here. Format follows [Keep a Ch
 
 ## Unreleased
 
-## 0.5.8
+## 0.5.8 — 2026-12-26
 
 The agent still uses API version `1.0.0` and grading bundle version `1`.
 
