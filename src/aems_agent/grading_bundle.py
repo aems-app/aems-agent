@@ -195,10 +195,13 @@ def _without_scanner_text(doc: Any, content: bytes, suffix: str) -> Any:
     return doc
 
 
-def _typed_over_pictures(doc: Any, scans: frozenset[int], pages_sent: int) -> list[int]:
-    """The pages AEMS tells the teacher about; a file that cannot be compared has none."""
+def _typed_over_pictures(doc: Any, texts: list[str]) -> list[int]:
+    """The pages AEMS tells the teacher about; a file that cannot be compared has none.
+
+    ``texts`` is the text of the pages that are sent, from the first page on.
+    """
     try:
-        return [page for page in typed_over_pictures(doc, scans) if page <= pages_sent]
+        return typed_over_pictures(doc, dict(enumerate(texts, start=1)))
     except Exception as exc:
         logger.warning("The pictures could not be compared (%s)", type(exc).__name__)
         return []
@@ -423,7 +426,7 @@ def generate_bundle(
             },
         }
 
-        named = _typed_over_pictures(doc, scans, pages_to_process)
+        named = _typed_over_pictures(doc, texts)
         if named:
             bundle["metadata"]["typed_over_pictures"] = named
 

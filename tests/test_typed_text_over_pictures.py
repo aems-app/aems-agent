@@ -188,6 +188,7 @@ def test_a_scan_that_is_read_as_typed_is_named(
         [[_background, _answer, _figure]] * 4,
         [[_answer]] * 3 + [[_with_margins(0.6), _caption]] * 3,
         [[_answer]] * 3 + [[_with_margins(0.6), _line_across]],
+        [[_answer]] * 3 + [[_with_margins(0.45), _caption]] * 2,
         # A figure with typed labels on it is no scan (AEMS 1226-SCAN-NOTE-ON-FIGURE-PAGES).
         [[_answer]] * 3 + [[_with_margins(0.45), _labels, _title]] * 2,
         [[_answer]] * 3 + [[_with_margins(0.6), _labels, _title]] * 2,
@@ -206,6 +207,7 @@ def test_a_scan_that_is_read_as_typed_is_named(
         "background and figures",
         "figures of half a page",
         "one photo with text",
+        "smaller figures with a caption that is sent",
         "labels on figures of half a page",
         "labels on larger figures",
         "labels on figures, turned",

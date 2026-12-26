@@ -16,7 +16,7 @@ from typing import Any, Callable, List, Optional, Tuple
 
 import fitz
 
-from aems_agent.scan_text_layer import whole_page_dpi
+from aems_agent.scan_text_layer import _UNSEEN_ALPHA, whole_page_dpi
 
 logger = logging.getLogger(__name__)
 
@@ -28,9 +28,8 @@ _SPECK_LETTER_BOX = 2.0
 # Below this size a whole sentence is hidden as well; a short label can be an index in a small figure.
 _SMALL_FONT_SIZE = 2.0
 _SENTENCE_LETTERS = 20
-# Of 255: a difference in colour, and a rest of opacity, that no reader sees.
+# Of 255: a difference in colour that no reader sees.
 _UNSEEN_CONTRAST = 20
-_UNSEEN_ALPHA = 25
 # Darker text than this is not compared with its background, so an ordinary page need not be drawn.
 _DARK_TEXT = 60
 # A picture that covers this share of the page is a scan when invisible text lies on it.
